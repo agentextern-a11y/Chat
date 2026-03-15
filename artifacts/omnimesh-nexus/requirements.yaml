@@ -1,0 +1,17 @@
+packages:
+  "recharts": "Data visualization for federated learning metrics and transport scores"
+  "framer-motion": "Animations and page transitions for the cyberpunk aesthetic"
+  "date-fns": "Formatting dates and timestamps in the message log"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge Tailwind classes without style conflicts"
+  "@radix-ui/react-dialog": "Accessible modal dialogs for node creation"
+  "@radix-ui/react-slot": "Component slot utility for polished UI"
+
+images:
+  - path: "artifacts/omnimesh-nexus/public/images/cyber-grid-bg.png"
+    description: "Dark cyberpunk tech background, deep navy with a subtle glowing cyan hex grid pattern, dark vignettes on edges"
+    aspect_ratio: "16:9"
+
+notes:
+  - The API structure uses `@workspace/api-client-react` generated hooks which map exactly to the OpenAPI definitions.
+  - The UI uses a strict dark cyberpunk aesthetic with neon cyan and purple accents.

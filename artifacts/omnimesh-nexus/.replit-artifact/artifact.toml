@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "OmniMesh Nexus"
+version = "1.0.0"
+id = "artifacts/omnimesh-nexus"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 23271
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/omnimesh-nexus run dev"
+
+[services.env]
+PORT = "23271"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/omnimesh-nexus", "run", "build"]
+publicDir = "artifacts/omnimesh-nexus/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

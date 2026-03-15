@@ -1,22 +1,30 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: OmniMesh Nexus API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: nodes
+    description: Mesh node operations
+  - name: bridges
+    description: Bridge node operations
+  - name: messages
+    description: Routing log operations
+  - name: federated
+    description: Federated learning metrics
+  - name: transport
+    description: AI transport selector
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,198 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /nodes:
+    get:
+      operationId: listNodes
+      tags: [nodes]
+      summary: List all mesh nodes
+      responses:
+        "200":
+          description: List of nodes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeshNode"
+    post:
+      operationId: createNode
+      tags: [nodes]
+      summary: Register a mesh node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNodeInput"
+      responses:
+        "201":
+          description: Created node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeshNode"
+
+  /nodes/{nodeId}:
+    get:
+      operationId: getNode
+      tags: [nodes]
+      summary: Get a single node
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Node details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeshNode"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateNode
+      tags: [nodes]
+      summary: Update node telemetry
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNodeInput"
+      responses:
+        "200":
+          description: Updated node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeshNode"
+    delete:
+      operationId: deleteNode
+      tags: [nodes]
+      summary: Remove a node
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /bridges:
+    get:
+      operationId: listBridges
+      tags: [bridges]
+      summary: List all bridge nodes
+      responses:
+        "200":
+          description: List of bridges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BridgeNode"
+
+  /messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      summary: List recent routing messages
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoutingMessage"
+    post:
+      operationId: logMessage
+      tags: [messages]
+      summary: Log a routed message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMessageInput"
+      responses:
+        "201":
+          description: Message logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutingMessage"
+
+  /federated/metrics:
+    get:
+      operationId: getFederatedMetrics
+      tags: [federated]
+      summary: Get federated learning metrics
+      responses:
+        "200":
+          description: FL metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedMetrics"
+
+  /transport/predict:
+    post:
+      operationId: predictTransport
+      tags: [transport]
+      summary: Predict best transport for a message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransportPredictInput"
+      responses:
+        "200":
+          description: Transport prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransportPrediction"
+
+  /network/stats:
+    get:
+      operationId: getNetworkStats
+      tags: [nodes]
+      summary: Get overall network statistics
+      responses:
+        "200":
+          description: Network stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +234,366 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    MeshNode:
+      type: object
+      properties:
+        id:
+          type: integer
+        nodeId:
+          type: string
+        name:
+          type: string
+        layer:
+          type: string
+          enum: [access, bridge, backbone]
+        transport:
+          type: string
+          enum: [ble, lora, sms, qr, satellite, ip, meshtastic]
+        status:
+          type: string
+          enum: [online, offline, degraded]
+        signalStrength:
+          type: number
+        batteryLevel:
+          type: number
+        packetLoss:
+          type: number
+        queueLength:
+          type: integer
+        neighborCount:
+          type: integer
+        hopCountToGateway:
+          type: integer
+        lat:
+          type: number
+        lng:
+          type: number
+        lastSeen:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - nodeId
+        - name
+        - layer
+        - transport
+        - status
+        - signalStrength
+        - batteryLevel
+        - packetLoss
+        - queueLength
+        - neighborCount
+        - hopCountToGateway
+        - lat
+        - lng
+        - lastSeen
+        - createdAt
+
+    CreateNodeInput:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        name:
+          type: string
+        layer:
+          type: string
+          enum: [access, bridge, backbone]
+        transport:
+          type: string
+          enum: [ble, lora, sms, qr, satellite, ip, meshtastic]
+        lat:
+          type: number
+        lng:
+          type: number
+      required:
+        - nodeId
+        - name
+        - layer
+        - transport
+        - lat
+        - lng
+
+    UpdateNodeInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [online, offline, degraded]
+        signalStrength:
+          type: number
+        batteryLevel:
+          type: number
+        packetLoss:
+          type: number
+        queueLength:
+          type: integer
+        neighborCount:
+          type: integer
+
+    BridgeNode:
+      type: object
+      properties:
+        id:
+          type: integer
+        bridgeId:
+          type: string
+        name:
+          type: string
+        accessNodesCount:
+          type: integer
+        backboneNodesCount:
+          type: integer
+        messagesRouted:
+          type: integer
+        deduplicated:
+          type: integer
+        aiDecisions:
+          type: integer
+        status:
+          type: string
+          enum: [online, offline, degraded]
+        lat:
+          type: number
+        lng:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - bridgeId
+        - name
+        - accessNodesCount
+        - backboneNodesCount
+        - messagesRouted
+        - deduplicated
+        - aiDecisions
+        - status
+        - lat
+        - lng
+        - createdAt
+
+    RoutingMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        messageId:
+          type: string
+        fromNodeId:
+          type: string
+        toNodeId:
+          type: string
+        transport:
+          type: string
+          enum: [ble, lora, sms, qr, satellite, ip, meshtastic]
+        hops:
+          type: integer
+        latencyMs:
+          type: integer
+        success:
+          type: boolean
+        aiConfidence:
+          type: number
+        layer:
+          type: string
+          enum: [access, bridge, backbone]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - messageId
+        - fromNodeId
+        - toNodeId
+        - transport
+        - hops
+        - latencyMs
+        - success
+        - aiConfidence
+        - layer
+        - createdAt
+
+    CreateMessageInput:
+      type: object
+      properties:
+        fromNodeId:
+          type: string
+        toNodeId:
+          type: string
+        transport:
+          type: string
+          enum: [ble, lora, sms, qr, satellite, ip, meshtastic]
+        hops:
+          type: integer
+        latencyMs:
+          type: integer
+        success:
+          type: boolean
+        aiConfidence:
+          type: number
+        layer:
+          type: string
+          enum: [access, bridge, backbone]
+      required:
+        - fromNodeId
+        - toNodeId
+        - transport
+        - hops
+        - latencyMs
+        - success
+        - aiConfidence
+        - layer
+
+    FederatedMetrics:
+      type: object
+      properties:
+        currentRound:
+          type: integer
+        totalRounds:
+          type: integer
+        participatingNodes:
+          type: integer
+        totalNodes:
+          type: integer
+        globalAccuracy:
+          type: number
+        avgLocalAccuracy:
+          type: number
+        freeRidersDetected:
+          type: integer
+        privacyBudgetUsed:
+          type: number
+        modelSizeKb:
+          type: number
+        roundHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/FLRound"
+      required:
+        - currentRound
+        - totalRounds
+        - participatingNodes
+        - totalNodes
+        - globalAccuracy
+        - avgLocalAccuracy
+        - freeRidersDetected
+        - privacyBudgetUsed
+        - modelSizeKb
+        - roundHistory
+
+    FLRound:
+      type: object
+      properties:
+        round:
+          type: integer
+        accuracy:
+          type: number
+        loss:
+          type: number
+        participants:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - round
+        - accuracy
+        - loss
+        - participants
+        - timestamp
+
+    TransportPredictInput:
+      type: object
+      properties:
+        fromNodeId:
+          type: string
+        toNodeId:
+          type: string
+        messageSize:
+          type: integer
+        urgency:
+          type: string
+          enum: [low, normal, high, critical]
+      required:
+        - fromNodeId
+        - toNodeId
+        - messageSize
+        - urgency
+
+    TransportPrediction:
+      type: object
+      properties:
+        recommended:
+          type: string
+          enum: [ble, lora, sms, qr, satellite, ip, meshtastic]
+        scores:
+          type: object
+          additionalProperties:
+            type: number
+        confidence:
+          type: number
+        fallbacks:
+          type: array
+          items:
+            type: string
+        estimatedLatencyMs:
+          type: integer
+        estimatedSuccess:
+          type: number
+      required:
+        - recommended
+        - scores
+        - confidence
+        - fallbacks
+        - estimatedLatencyMs
+        - estimatedSuccess
+
+    NetworkStats:
+      type: object
+      properties:
+        totalNodes:
+          type: integer
+        onlineNodes:
+          type: integer
+        offlineNodes:
+          type: integer
+        degradedNodes:
+          type: integer
+        totalMessages:
+          type: integer
+        successRate:
+          type: number
+        avgLatencyMs:
+          type: number
+        avgHops:
+          type: number
+        bridgeCount:
+          type: integer
+        activeTransports:
+          type: array
+          items:
+            type: string
+      required:
+        - totalNodes
+        - onlineNodes
+        - offlineNodes
+        - degradedNodes
+        - totalMessages
+        - successRate
+        - avgLatencyMs
+        - avgHops
+        - bridgeCount
+        - activeTransports
