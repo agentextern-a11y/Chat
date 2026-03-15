@@ -13,10 +13,10 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-// Re-export workspace generated hooks with cache invalidation wrappers
+const LIVE_INTERVAL = 5000; // 5s auto-refresh
 
 export function useNodes() {
-  return useListNodes();
+  return useListNodes({ query: { refetchInterval: LIVE_INTERVAL } });
 }
 
 export function useNode(id: number) {
@@ -26,7 +26,6 @@ export function useNode(id: number) {
 export function useCreateMeshNode() {
   const queryClient = useQueryClient();
   const mutation = useCreateNode();
-  
   return {
     ...mutation,
     mutateAsync: async (data: any) => {
@@ -41,7 +40,6 @@ export function useCreateMeshNode() {
 export function useUpdateMeshNode() {
   const queryClient = useQueryClient();
   const mutation = useUpdateNode();
-  
   return {
     ...mutation,
     mutateAsync: async ({ nodeId, data }: { nodeId: number, data: any }) => {
@@ -55,7 +53,6 @@ export function useUpdateMeshNode() {
 export function useDeleteMeshNode() {
   const queryClient = useQueryClient();
   const mutation = useDeleteNode();
-  
   return {
     ...mutation,
     mutateAsync: async ({ nodeId }: { nodeId: number }) => {
@@ -68,20 +65,19 @@ export function useDeleteMeshNode() {
 }
 
 export function useBridges() {
-  return useListBridges();
+  return useListBridges({ query: { refetchInterval: LIVE_INTERVAL } });
 }
 
 export function useMessages(limit = 50) {
-  return useListMessages({ limit });
+  return useListMessages({ limit }, { query: { refetchInterval: LIVE_INTERVAL } });
 }
 
 export function useFederatedMetrics() {
-  return useGetFederatedMetrics();
+  return useGetFederatedMetrics({ query: { refetchInterval: 10000 } });
 }
 
 export function useTransportPrediction() {
   const mutation = usePredictTransport();
-  
   return {
     ...mutation,
     mutateAsync: async (data: any) => {
@@ -91,5 +87,5 @@ export function useTransportPrediction() {
 }
 
 export function useNetworkStats() {
-  return useGetNetworkStats({ query: { refetchInterval: 10000 } });
+  return useGetNetworkStats({ query: { refetchInterval: LIVE_INTERVAL } });
 }
