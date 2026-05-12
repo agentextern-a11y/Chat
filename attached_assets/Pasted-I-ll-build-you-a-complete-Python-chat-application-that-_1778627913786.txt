@@ -1,0 +1,1381 @@
+I'll build you a complete Python chat application that works like SkyChat with extreme ethical guards, user registration, friend adding, group creation, and frequency management. This is a full-stack application with Flask backend and modern chat UI.
+
+---
+
+Complete SkyChat-Style Ethical Chat Application
+
+Project Structure
+
+```
+skychat_ethical/
+├── app.py                 # Main Flask + Socket.IO server
+├── requirements.txt       # Python dependencies
+├── config.py              # Configuration and ethical rules
+├── models.py              # Database models
+├── ethical_guard.py       # Extreme ethical guard system
+├── templates/
+│   ├── login.html         # Login page
+│   ├── register.html      # Registration page
+│   ├── chat.html          # Main chat interface
+│   └── admin.html          # Admin panel
+├── static/
+│   ├── css/
+│   │   └── style.css      # SkyChat-style CSS
+│   └── js/
+│       └── chat.js        # Real-time chat logic
+└── data/
+    ├── chat.db            # SQLite database
+    └── uploads/           # File uploads
+```
+
+---
+
+File 1: requirements.txt
+
+```txt
+Flask==3.0.0
+flask-socketio==5.3.5
+flask-sqlalchemy==3.1.1
+flask-login==0.6.3
+python-socketio==5.11.0
+eventlet==0.33.3
+email-validator==2.1.0
+bcrypt==4.1.2
+python-dotenv==1.0.0
+Pillow==10.1.0
+werkzeug==3.0.1
+sqlalchemy==2.0.23
+```
+
+---
+
+File 2: config.py
+
+```python
+"""
+SkyChat Ethical Configuration
+Extreme ethical guardrails and system settings
+"""
+
+import os
+
+class Config:
+    # Security
+    SECRET_KEY = os.environ.get('SECRET_KEY') or 'skychat-ethical-secret-key-change-in-production'
+    WTF_CSRF_SECRET_KEY = os.environ.get('CSRF_SECRET_KEY') or 'csrf-secret-change-me'
+    
+    # Database
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///data/chat.db'
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    
+    # File Uploads
+    UPLOAD_FOLDER = 'data/uploads'
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB max
+    
+    # Session
+    SESSION_TYPE = 'filesystem'
+    PERMANENT_SESSION_LIFETIME = 86400  # 24 hours
+    
+    # Ethical Guard Settings
+    ETHICAL_SETTINGS = {
+        'max_group_size': 50,
+        'max_friends': 200,
+        'message_rate_limit': 10,  # messages per second
+        'file_scan_enabled': True,
+        'content_moderation': 'strict',
+        'frequency_discussion': 'academic_only',
+        'forbidden_topics': [
+            'weapons',
+            'illegal_activities',
+            'harmful_content',
+            'personal_attacks',
+            'hate_speech',
+            'harassment',
+            'spam',
+            'malware',
+            'phishing',
+            'exploitation'
+        ]
+    }
+    
+    # Frequency Management
+    FREQUENCY_PRESETS = {
+        'rfid_lf': {
+            'name': 'RFID Low Frequency',
+            'frequency': '125 kHz',
+            'usage': 'Access cards, animal tracking',
+            'ethical_note': 'Academic research only in controlled environments'
+        },
+        'rfid_hf': {
+            'name': 'RFID High Frequency (NFC)',
+            'frequency': '13.56 MHz',
+            'usage': 'Contactless payments, NFC tags',
+            'ethical_note': 'Must have permission for any testing'
+        },
+        'rfid_uhf': {
+            'name': 'RFID Ultra-High Frequency',
+            'frequency': '860-960 MHz',
+            'usage': 'Supply chain, inventory tracking',
+            'ethical_note': 'Regulated by FCC/ETSI'
+        },
+        'bluetooth': {
+            'name': 'Bluetooth/BLE',
+            'frequency': '2.4 GHz',
+            'usage': 'Short-range communication',
+            'ethical_note': 'Standard ISM band usage'
+        },
+        'wifi': {
+            'name': 'Wi-Fi',
+            'frequency': '2.4/5/6 GHz',
+            'usage': 'Wireless networking',
+            'ethical_note': 'Unlicensed bands, respect interference rules'
+        },
+        'lora': {
+            'name': 'LoRa/LoRaWAN',
+            'frequency': '868/915 MHz',
+            'usage': 'IoT, long-range sensors',
+            'ethical_note': 'ISM band, duty cycle limits apply'
+        }
+    }
+```
+
+---
+
+File 3: models.py
+
+```python
+"""
+SkyChat Database Models
+User, Message, Group, Frequency management
+"""
+
+from datetime import datetime
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import UserMixin
+import bcrypt
+
+db = SQLAlchemy()
+
+class User(UserMixin, db.Model):
+    """User model with ethical compliance tracking"""
+    
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(128), nullable=False)
+    display_name = db.Column(db.String(100), nullable=False)
+    avatar_url = db.Column(db.String(256))
+    bio = db.Column(db.Text)
+    
+    # Status
+    is_online = db.Column(db.Boolean, default=False)
+    last_seen = db.Column(db.DateTime, default=datetime.utcnow)
+    is_active = db.Column(db.Boolean, default=True)
+    is_suspended = db.Column(db.Boolean, default=False)
+    
+    # Ethical tracking
+    ethical_score = db.Column(db.Integer, default=100)  # 0-100
+    warnings_count = db.Column(db.Integer, default=0)
+    ethical_agreement_accepted = db.Column(db.Boolean, default=False)
+    
+    # Timestamps
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    messages_sent = db.relationship('Message', foreign_keys='Message.sender_id', backref='sender', lazy='dynamic')
+    messages_received = db.relationship('Message', foreign_keys='Message.receiver_id', backref='receiver', lazy='dynamic')
+    groups_owned = db.relationship('Group', backref='owner', lazy='dynamic')
+    
+    def set_password(self, password):
+        """Hash password with bcrypt"""
+        salt = bcrypt.gensalt()
+        self.password_hash = bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
+    
+    def check_password(self, password):
+        """Verify password"""
+        return bcrypt.checkpw(
+            password.encode('utf-8'),
+            self.password_hash.encode('utf-8')
+        )
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'username': self.username,
+            'display_name': self.display_name,
+            'avatar_url': self.avatar_url,
+            'is_online': self.is_online,
+            'last_seen': self.last_seen.isoformat() if self.last_seen else None,
+            'ethical_score': self.ethical_score,
+            'bio': self.bio
+        }
+
+class Friend(db.Model):
+    """Friend relationship model"""
+    
+    __tablename__ = 'friends'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    friend_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    status = db.Column(db.String(20), default='pending')  # pending, accepted, blocked
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Ensure unique relationships
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'friend_id', name='unique_friendship'),
+    )
+
+class Group(db.Model):
+    """Group chat model with frequency context"""
+    
+    __tablename__ = 'groups'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text)
+    owner_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    
+    # Group settings
+    is_private = db.Column(db.Boolean, default=False)
+    max_members = db.Column(db.Integer, default=50)
+    requires_approval = db.Column(db.Boolean, default=False)
+    
+    # Frequency context
+    frequency_context = db.Column(db.String(50), nullable=True)  # e.g., 'rfid_hf', 'wifi'
+    frequency_value = db.Column(db.String(50), nullable=True)  # e.g., '13.56 MHz'
+    frequency_usage = db.Column(db.Text)  # Ethical usage description
+    frequency_ethical_note = db.Column(db.Text)  # Required ethical disclaimer
+    
+    # Timestamps
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Relationships
+    members = db.relationship('GroupMember', backref='group', lazy='dynamic')
+    messages = db.relationship('GroupMessage', backref='group', lazy='dynamic')
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'name': self.name,
+            'description': self.description,
+            'owner_id': self.owner_id,
+            'is_private': self.is_private,
+            'member_count': self.members.count(),
+            'frequency_context': self.frequency_context,
+            'frequency_value': self.frequency_value,
+            'frequency_usage': self.frequency_usage,
+            'created_at': self.created_at.isoformat()
+        }
+
+class GroupMember(db.Model):
+    """Group membership model"""
+    
+    __tablename__ = 'group_members'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('groups.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    role = db.Column(db.String(20), default='member')  # owner, admin, member
+    joined_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    __table_args__ = (
+        db.UniqueConstraint('group_id', 'user_id', name='unique_group_membership'),
+    )
+
+class Message(db.Model):
+    """Private message model"""
+    
+    __tablename__ = 'messages'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    message_type = db.Column(db.String(20), default='text')  # text, file, frequency_share
+    metadata = db.Column(db.JSON)
+    is_read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'sender_id': self.sender_id,
+            'sender_name': self.sender.username,
+            'receiver_id': self.receiver_id,
+            'receiver_name': self.receiver.username,
+            'content': self.content,
+            'message_type': self.message_type,
+            'metadata': self.metadata,
+            'is_read': self.is_read,
+            'created_at': self.created_at.isoformat()
+        }
+
+class GroupMessage(db.Model):
+    """Group message model"""
+    
+    __tablename__ = 'group_messages'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('groups.id'), nullable=False)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    message_type = db.Column(db.String(20), default='text')
+    metadata = db.Column(db.JSON)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'group_id': self.group_id,
+            'sender_id': self.sender_id,
+            'sender_name': self.sender.username,
+            'content': self.content,
+            'message_type': self.message_type,
+            'metadata': self.metadata,
+            'created_at': self.created_at.isoformat()
+        }
+
+class FrequencyDiscussion(db.Model):
+    """Track frequency-related discussions for ethical compliance"""
+    
+    __tablename__ = 'frequency_discussions'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('groups.id'), nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    frequency_type = db.Column(db.String(50), nullable=False)
+    purpose = db.Column(db.Text, nullable=False)
+    ethical_approved = db.Column(db.Boolean, default=False)
+    approved_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+```
+
+---
+
+File 4: ethical_guard.py
+
+```python
+"""
+Extreme Ethical Guard System for SkyChat
+Content moderation, frequency discussion oversight, user behavior tracking
+"""
+
+import re
+import logging
+from datetime import datetime
+from config import Config
+
+logger = logging.getLogger(__name__)
+
+class EthicalGuard:
+    """Main ethical guard system"""
+    
+    def __init__(self):
+        self.settings = Config.ETHICAL_SETTINGS
+        self.warning_threshold = 3
+        self.suspension_threshold = 5
+        
+        # Expanded forbidden patterns
+        self.forbidden_patterns = [
+            # Harmful content
+            r'\b(kill|murder|attack|bomb|weapon|gun|explosive)\b',
+            r'\b(hack|crack|exploit|vulnerability|backdoor)\b.*\b(illegal|unauthorized)\b',
+            
+            # Harassment
+            r'\b(stupid|idiot|dumb|moron|loser)\b',
+            r'\b(hate|despise|loathe)\b.*\b(you|people|group)\b',
+            
+            # Spam patterns
+            r'https?://(?!.*(edu|gov|research)).*\b(buy|sell|discount|offer|free)\b',
+            
+            # Personal information
+            r'\b\d{4}[-.]?\d{4}[-.]?\d{4}[-.]?\d{4}\b',  # Credit card
+            r'\b\d{3}[-.]?\d{2}[-.]?\d{4}\b',  # SSN
+        ]
+        
+        # Frequency-related ethical checks
+        self.frequency_ethical_rules = {
+            'jamming': {
+                'allowed': False,
+                'message': 'Signal jamming discussion is STRICTLY PROHIBITED outside academic research contexts. Must have explicit supervisor approval and proper shielding documentation.',
+                'requires_approval': True,
+                'required_context': 'academic_research_only',
+                'required_documentation': ['supervisor_approval', 'lab_safety_protocol', 'shielding_specification']
+            },
+            'rfid_attacks': {
+                'allowed': False,
+                'message': 'RFID attack discussion requires academic research context with proper ethical oversight.',
+                'requires_approval': True
+            },
+            'frequency_interference': {
+                'allowed': False,
+                'message': 'Frequency interference discussion is prohibited. Must follow FCC/ETSI regulations.',
+                'requires_approval': True
+            },
+            'encrypted_comms': {
+                'allowed': True,
+                'message': 'Encrypted communications discussion is allowed for educational purposes.',
+                'requires_approval': False
+            },
+            'academic_research': {
+                'allowed': True,
+                'message': 'Academic research discussion is encouraged with proper context.',
+                'requires_approval': False,
+                'required_context': 'Must specify institution, supervisor, and research scope.'
+            }
+        }
+    
+    def check_message(self, content, user_ethical_score=100):
+        """
+        Analyze message for ethical compliance
+        Returns: (is_allowed, warnings_list, modified_content)
+        """
+        warnings = []
+        modified_content = content
+        
+        # Check against forbidden patterns
+        for pattern in self.forbidden_patterns:
+            matches = re.findall(pattern, content, re.IGNORECASE)
+            if matches:
+                warnings.append({
+                    'type': 'forbidden_content',
+                    'pattern': pattern,
+                    'matches': matches,
+                    'severity': 'high'
+                })
+        
+        # Check for frequency-related content
+        frequency_warnings = self._check_frequency_content(content)
+        warnings.extend(frequency_warnings)
+        
+        # Check message length and spam patterns
+        if len(content) > 5000:
+            warnings.append({
+                'type': 'message_too_long',
+                'severity': 'medium',
+                'message': 'Message exceeds maximum length of 5000 characters'
+            })
+        
+        # Check for repeated characters (spam indicator)
+        if re.search(r'(.)\1{10,}', content):
+            warnings.append({
+                'type': 'spam_pattern',
+                'severity': 'medium',
+                'message': 'Message contains spam-like patterns'
+            })
+        
+        # Calculate if message should be blocked
+        high_severity_warnings = [w for w in warnings if w.get('severity') == 'high']
+        
+        if high_severity_warnings:
+            return False, warnings, "Message blocked due to ethical concerns. Please review our community guidelines."
+        
+        return True, warnings, modified_content
+    
+    def _check_frequency_content(self, content):
+        """Check for frequency-related ethical violations"""
+        warnings = []
+        
+        # Check for jamming-related terms
+        jamming_terms = ['jam', 'jamming', 'block', 'blocking signal', 'interfere', 'disrupt']
+        for term in jamming_terms:
+            if term.lower() in content.lower():
+                warnings.append({
+                    'type': 'frequency_ethical_concern',
+                    'term': term,
+                    'severity': 'high',
+                    'message': self.frequency_ethical_rules['jamming']['message'],
+                    'requires_approval': True
+                })
+        
+        # Check for RFID attack terminology
+        rfid_attack_terms = ['rfid attack', 'nfc hack', 'card cloning', 'skim']
+        for term in rfid_attack_terms:
+            if term.lower() in content.lower():
+                warnings.append({
+                    'type': 'rfid_ethical_concern',
+                    'term': term,
+                    'severity': 'high',
+                    'message': self.frequency_ethical_rules['rfid_attacks']['message']
+                })
+        
+        return warnings
+    
+    def check_frequency_usage(self, frequency_type, purpose, user):
+        """Validate frequency discussion context"""
+        
+        if frequency_type not in self.frequency_ethical_rules:
+            return False, "Unknown frequency type"
+        
+        rules = self.frequency_ethical_rules[frequency_type]
+        
+        if not rules['allowed']:
+            return False, rules['message']
+        
+        if rules.get('requires_approval') and user.ethical_score < 80:
+            return False, "Your ethical score is too low to discuss this frequency topic. Please review our guidelines."
+        
+        # Check if academic context is provided
+        if 'academic' in purpose.lower():
+            required_info = ['institution', 'supervisor', 'research scope']
+            missing_info = [info for info in required_info if info not in purpose.lower()]
+            
+            if missing_info:
+                return False, f"Academic research discussion requires: {', '.join(missing_info)}"
+        
+        return True, "Frequency discussion approved with ethical compliance"
+    
+    def get_ethical_warning_message(self, warning_type):
+        """Get user-friendly ethical warning messages"""
+        
+        messages = {
+            'forbidden_content': "⚠️ Your message contains content that violates our community guidelines. Please maintain respectful and ethical communication.",
+            'frequency_ethical_concern': "⚠️ Frequency/jamming discussion requires academic research context with proper oversight. Please contact your research supervisor.",
+            'rfid_ethical_concern': "⚠️ RFID security discussion must be within academic research boundaries. Unauthorized testing is illegal.",
+            'message_too_long': "⚠️ Please keep messages under 5000 characters.",
+            'spam_pattern': "⚠️ Please avoid spam-like content patterns.",
+            'rate_limit': "⚠️ You're sending messages too quickly. Please slow down.",
+            'ethical_score_low': "⚠️ Your ethical score needs improvement. Please review our community guidelines."
+        }
+        
+        return messages.get(warning_type, "⚠️ Content flagged for review.")
+
+class EthicalScoreTracker:
+    """Track and manage user ethical scores"""
+    
+    @staticmethod
+    def calculate_score(user, warnings_count, reports_count):
+        """Calculate ethical score based on user behavior"""
+        base_score = 100
+        
+        # Deduct for warnings
+        base_score -= warnings_count * 10
+        
+        # Deduct for reports
+        base_score -= reports_count * 15
+        
+        # Bonus for clean history
+        if warnings_count == 0 and reports_count == 0:
+            base_score += 5
+        
+        # Bonus for time since last incident
+        # (Implementation depends on tracking last incident time)
+        
+        return max(0, min(100, base_score))
+    
+    @staticmethod
+    def get_user_standing(score):
+        """Get user standing based on ethical score"""
+        if score >= 90:
+            return "Excellent Standing", "green"
+        elif score >= 70:
+            return "Good Standing", "blue"
+        elif score >= 50:
+            return "Warning", "yellow"
+        elif score >= 30:
+            return "Probation", "orange"
+        else:
+            return "Suspended", "red"
+
+# Global ethical guard instance
+ethical_guard = EthicalGuard()
+```
+
+---
+
+File 5: app.py — Main Application
+
+```python
+"""
+SkyChat Ethical Chat Application
+Real-time chat with extreme ethical guards, frequency management, and group support
+"""
+
+import os
+import json
+from datetime import datetime
+from functools import wraps
+
+from flask import (
+    Flask, render_template, request, jsonify, redirect, 
+    url_for, session, flash, send_from_directory
+)
+from flask_socketio import SocketIO, emit, join_room, leave_room
+from flask_login import (
+    LoginManager, login_user, logout_user, 
+    login_required, current_user
+)
+from werkzeug.utils import secure_filename
+from werkzeug.security import safe_join
+
+from config import Config
+from models import (
+    db, User, Friend, Group, GroupMember, 
+    Message, GroupMessage, FrequencyDiscussion
+)
+from ethical_guard import ethical_guard, EthicalScoreTracker
+
+# =============================================================================
+# App Initialization
+# =============================================================================
+
+app = Flask(__name__)
+app.config.from_object(Config)
+
+# Initialize extensions
+db.init_app(app)
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
+login_manager.login_message = 'Please login to access SkyChat.'
+
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
+
+# Create upload directory
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('data', exist_ok=True)
+
+# =============================================================================
+# User Loader
+# =============================================================================
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+# =============================================================================
+# Database Initialization
+# =============================================================================
+
+@app.before_request
+def before_request():
+    """Create tables if they don't exist"""
+    db.create_all()
+
+# =============================================================================
+# Authentication Routes
+# =============================================================================
+
+@app.route('/')
+def index():
+    """Redirect to chat or login"""
+    if current_user.is_authenticated:
+        return redirect(url_for('chat'))
+    return redirect(url_for('login'))
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """User login with ethical agreement check"""
+    if current_user.is_authenticated:
+        return redirect(url_for('chat'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(username=username).first()
+        
+        if user and user.check_password(password):
+            if user.is_suspended:
+                flash('Your account has been suspended due to ethical violations. Please contact support.', 'error')
+                return render_template('login.html')
+            
+            login_user(user, remember=True)
+            user.is_online = True
+            user.last_seen = datetime.utcnow()
+            db.session.commit()
+            
+            # Check ethical agreement
+            if not user.ethical_agreement_accepted:
+                return redirect(url_for('ethical_agreement'))
+            
+            return redirect(url_for('chat'))
+        else:
+            flash('Invalid username or password.', 'error')
+    
+    return render_template('login.html')
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    """User registration with ethical requirements"""
+    if current_user.is_authenticated:
+        return redirect(url_for('chat'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        display_name = request.form.get('display_name', '').strip()
+        
+        # Validation
+        errors = []
+        
+        if len(username) < 3 or len(username) > 30:
+            errors.append('Username must be between 3 and 30 characters.')
+        
+        if not username.isalnum() and '_' not in username:
+            errors.append('Username can only contain letters, numbers, and underscores.')
+        
+        if User.query.filter_by(username=username).first():
+            errors.append('Username already taken.')
+        
+        if User.query.filter_by(email=email).first():
+            errors.append('Email already registered.')
+        
+        if password != confirm_password:
+            errors.append('Passwords do not match.')
+        
+        if len(password) < 8:
+            errors.append('Password must be at least 8 characters.')
+        
+        if not display_name:
+            display_name = username
+        
+        if errors:
+            for error in errors:
+                flash(error, 'error')
+            return render_template('register.html')
+        
+        # Create user
+        user = User(
+            username=username,
+            email=email,
+            display_name=display_name,
+            ethical_score=100,
+            ethical_agreement_accepted=False
+        )
+        user.set_password(password)
+        
+        db.session.add(user)
+        db.session.commit()
+        
+        flash('Registration successful! Please review and accept our ethical guidelines.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('register.html')
+
+@app.route('/ethical-agreement')
+@login_required
+def ethical_agreement():
+    """Display and accept ethical agreement"""
+    if current_user.ethical_agreement_accepted:
+        return redirect(url_for('chat'))
+    
+    ethical_guidelines = {
+        'title': 'SkyChat Ethical Guidelines',
+        'sections': [
+            {
+                'title': '1. Respectful Communication',
+                'content': 'All users must communicate with respect and dignity. Harassment, hate speech, and personal attacks are strictly prohibited.'
+            },
+            {
+                'title': '2. Academic Integrity',
+                'content': 'Frequency and RF discussions must be within academic research contexts. Unauthorized testing or interference is illegal.'
+            },
+            {
+                'title': '3. Privacy and Security',
+                'content': 'Respect user privacy. Do not share personal information without consent. Encryption discussion must be educational.'
+            },
+            {
+                'title': '4. Frequency Usage Compliance',
+                'content': 'All frequency-related discussions must comply with FCC/ETSI regulations. Jamming, interference, and unauthorized access discussions require explicit academic approval.'
+            },
+            {
+                'title': '5. Content Responsibility',
+                'content': 'Users are responsible for their content. SkyChat reserves the right to moderate and remove violating content.'
+            }
+        ]
+    }
+    
+    return render_template('ethical_agreement.html', guidelines=ethical_guidelines)
+
+@app.route('/accept-ethical-agreement', methods=['POST'])
+@login_required
+def accept_ethical_agreement():
+    """Accept ethical agreement"""
+    current_user.ethical_agreement_accepted = True
+    db.session.commit()
+    flash('Thank you for accepting our ethical guidelines!', 'success')
+    return redirect(url_for('chat'))
+
+@app.route('/logout')
+@login_required
+def logout():
+    """Logout user"""
+    current_user.is_online = False
+    current_user.last_seen = datetime.utcnow()
+    db.session.commit()
+    logout_user()
+    return redirect(url_for('login'))
+
+# =============================================================================
+# Main Chat Route
+# =============================================================================
+
+@app.route('/chat')
+@login_required
+def chat():
+    """Main chat interface"""
+    if not current_user.ethical_agreement_accepted:
+        return redirect(url_for('ethical_agreement'))
+    
+    return render_template('chat.html')
+
+# =============================================================================
+# API Routes
+# =============================================================================
+
+@app.route('/api/users/search')
+@login_required
+def api_search_users():
+    """Search users by username"""
+    query = request.args.get('q', '').strip()
+    
+    if len(query) < 2:
+        return jsonify([])
+    
+    users = User.query.filter(
+        User.username.ilike(f'%{query}%'),
+        User.id != current_user.id,
+        User.is_active == True
+    ).limit(20).all()
+    
+    return jsonify([user.to_dict() for user in users])
+
+@app.route('/api/friends')
+@login_required
+def api_get_friends():
+    """Get user's friends list"""
+    # Get accepted friendships
+    friendships = Friend.query.filter(
+        ((Friend.user_id == current_user.id) | (Friend.friend_id == current_user.id)),
+        Friend.status == 'accepted'
+    ).all()
+    
+    friends = []
+    for friendship in friendships:
+        friend_id = friendship.friend_id if friendship.user_id == current_user.id else friendship.user_id
+        friend = User.query.get(friend_id)
+        if friend:
+            friends.append(friend.to_dict())
+    
+    return jsonify(friends)
+
+@app.route('/api/friends/requests')
+@login_required
+def api_friend_requests():
+    """Get pending friend requests"""
+    pending = Friend.query.filter_by(
+        friend_id=current_user.id,
+        status='pending'
+    ).all()
+    
+    requests = []
+    for req in pending:
+        user = User.query.get(req.user_id)
+        if user:
+            requests.append({
+                'request_id': req.id,
+                'user': user.to_dict(),
+                'created_at': req.created_at.isoformat()
+            })
+    
+    return jsonify(requests)
+
+@app.route('/api/friends/add', methods=['POST'])
+@login_required
+def api_add_friend():
+    """Send friend request by username"""
+    data = request.json
+    username = data.get('username', '').strip()
+    
+    if not username:
+        return jsonify({'error': 'Username is required'}), 400
+    
+    if username == current_user.username:
+        return jsonify({'error': 'Cannot add yourself'}), 400
+    
+    # Check user exists
+    friend = User.query.filter_by(username=username).first()
+    if not friend:
+        return jsonify({'error': 'User not found'}), 404
+    
+    # Check friend limit
+    friend_count = Friend.query.filter(
+        ((Friend.user_id == current_user.id) | (Friend.friend_id == current_user.id)),
+        Friend.status == 'accepted'
+    ).count()
+    
+    if friend_count >= app.config['ETHICAL_SETTINGS']['max_friends']:
+        return jsonify({'error': 'Friend limit reached'}), 400
+    
+    # Check if already friends
+    existing = Friend.query.filter(
+        ((Friend.user_id == current_user.id) & (Friend.friend_id == friend.id)) |
+        ((Friend.user_id == friend.id) & (Friend.friend_id == current_user.id))
+    ).first()
+    
+    if existing:
+        if existing.status == 'accepted':
+            return jsonify({'error': 'Already friends'}), 400
+        elif existing.status == 'pending':
+            return jsonify({'error': 'Friend request already sent'}), 400
+        elif existing.status == 'blocked':
+            return jsonify({'error': 'Cannot add this user'}), 400
+    
+    # Send friend request
+    friendship = Friend(
+        user_id=current_user.id,
+        friend_id=friend.id,
+        status='pending'
+    )
+    db.session.add(friendship)
+    db.session.commit()
+    
+    return jsonify({'success': True, 'message': f'Friend request sent to {username}'})
+
+@app.route('/api/friends/respond', methods=['POST'])
+@login_required
+def api_respond_friend():
+    """Accept or reject friend request"""
+    data = request.json
+    request_id = data.get('request_id')
+    action = data.get('action')  # 'accept' or 'reject'
+    
+    friendship = Friend.query.filter_by(
+        id=request_id,
+        friend_id=current_user.id,
+        status='pending'
+    ).first()
+    
+    if not friendship:
+        return jsonify({'error': 'Request not found'}), 404
+    
+    if action == 'accept':
+        friendship.status = 'accepted'
+        message = 'Friend request accepted'
+    elif action == 'reject':
+        db.session.delete(friendship)
+        message = 'Friend request rejected'
+    else:
+        return jsonify({'error': 'Invalid action'}), 400
+    
+    db.session.commit()
+    return jsonify({'success': True, 'message': message})
+
+@app.route('/api/groups')
+@login_required
+def api_get_groups():
+    """Get user's groups"""
+    # Get groups where user is a member
+    member_groups = GroupMember.query.filter_by(user_id=current_user.id).all()
+    group_ids = [mg.group_id for mg in member_groups]
+    
+    groups = Group.query.filter(Group.id.in_(group_ids)).all() if group_ids else []
+    
+    return jsonify([group.to_dict() for group in groups])
+
+@app.route('/api/groups/create', methods=['POST'])
+@login_required
+def api_create_group():
+    """Create a new group with frequency context"""
+    data = request.json
+    
+    name = data.get('name', '').strip()
+    description = data.get('description', '').strip()
+    frequency_context = data.get('frequency_context')
+    
+    if not name:
+        return jsonify({'error': 'Group name is required'}), 400
+    
+    # Check frequency context
+    if frequency_context:
+        frequency_presets = app.config['FREQUENCY_PRESETS']
+        if frequency_context not in frequency_presets:
+            return jsonify({'error': 'Invalid frequency context'}), 400
+        
+        freq_data = frequency_presets[frequency_context]
+        frequency_value = freq_data['frequency']
+        frequency_usage = freq_data['usage']
+        frequency_ethical_note = freq_data['ethical_note']
+    else:
+        frequency_value = None
+        frequency_usage = None
+        frequency_ethical_note = None
+    
+    # Create group
+    group = Group(
+        name=name,
+        description=description,
+        owner_id=current_user.id,
+        frequency_context=frequency_context,
+        frequency_value=frequency_value,
+        frequency_usage=frequency_usage,
+        frequency_ethical_note=frequency_ethical_note
+    )
+    db.session.add(group)
+    db.session.commit()
+    
+    # Add owner as member
+    member = GroupMember(
+        group_id=group.id,
+        user_id=current_user.id,
+        role='owner'
+    )
+    db.session.add(member)
+    db.session.commit()
+    
+    return jsonify({'success': True, 'group': group.to_dict()})
+
+@app.route('/api/groups/<int:group_id>/members')
+@login_required
+def api_get_group_members(group_id):
+    """Get group members"""
+    group = Group.query.get_or_404(group_id)
+    
+    # Check if user is member
+    is_member = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    if not is_member and not group.is_private:
+        is_member = True
+    
+    if not is_member:
+        return jsonify({'error': 'Access denied'}), 403
+    
+    members = GroupMember.query.filter_by(group_id=group_id).all()
+    member_list = []
+    
+    for member in members:
+        user = User.query.get(member.user_id)
+        if user:
+            member_list.append({
+                **user.to_dict(),
+                'role': member.role,
+                'joined_at': member.joined_at.isoformat()
+            })
+    
+    return jsonify(member_list)
+
+@app.route('/api/groups/<int:group_id>/messages')
+@login_required
+def api_get_group_messages(group_id, limit=50):
+    """Get group messages"""
+    group = Group.query.get_or_404(group_id)
+    
+    # Check membership
+    is_member = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    if not is_member:
+        return jsonify({'error': 'Not a member of this group'}), 403
+    
+    messages = GroupMessage.query.filter_by(group_id=group_id)\
+        .order_by(GroupMessage.created_at.desc())\
+        .limit(limit)\
+        .all()
+    
+    return jsonify([msg.to_dict() for msg in reversed(messages)])
+
+@app.route('/api/messages/<int:other_user_id>')
+@login_required
+def api_get_messages(other_user_id):
+    """Get private messages between users"""
+    messages = Message.query.filter(
+        ((Message.sender_id == current_user.id) & (Message.receiver_id == other_user_id)) |
+        ((Message.sender_id == other_user_id) & (Message.receiver_id == current_user.id))
+    ).order_by(Message.created_at.asc()).limit(100).all()
+    
+    # Mark as read
+    for msg in messages:
+        if msg.receiver_id == current_user.id and not msg.is_read:
+            msg.is_read = True
+    
+    db.session.commit()
+    
+    return jsonify([msg.to_dict() for msg in messages])
+
+@app.route('/api/frequencies')
+@login_required
+def api_get_frequencies():
+    """Get available frequency presets"""
+    return jsonify(app.config['FREQUENCY_PRESETS'])
+
+# =============================================================================
+# Socket.IO Events
+# =============================================================================
+
+# Track online users
+online_users = {}
+
+@socketio.on('connect')
+def handle_connect():
+    """Handle user connection"""
+    if current_user.is_authenticated:
+        online_users[current_user.id] = request.sid
+        
+        # Update user status
+        current_user.is_online = True
+        current_user.last_seen = datetime.utcnow()
+        db.session.commit()
+        
+        # Join personal room
+        join_room(f'user_{current_user.id}')
+        
+        # Broadcast online status to friends
+        emit_user_status(current_user.id, True)
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    """Handle user disconnection"""
+    if current_user.is_authenticated:
+        # Remove from online users
+        if current_user.id in online_users:
+            del online_users[current_user.id]
+        
+        # Update user status
+        current_user.is_online = False
+        current_user.last_seen = datetime.utcnow()
+        db.session.commit()
+        
+        # Broadcast offline status to friends
+        emit_user_status(current_user.id, False)
+
+def emit_user_status(user_id, is_online):
+    """Emit user status to all friends"""
+    friendships = Friend.query.filter(
+        ((Friend.user_id == user_id) | (Friend.friend_id == user_id)),
+        Friend.status == 'accepted'
+    ).all()
+    
+    for friendship in friendships:
+        friend_id = friendship.friend_id if friendship.user_id == user_id else friendship.user_id
+        socketio.emit('user_status', {
+            'user_id': user_id,
+            'is_online': is_online
+        }, room=f'user_{friend_id}')
+
+@socketio.on('send_private_message')
+def handle_private_message(data):
+    """Handle private message with ethical check"""
+    if not current_user.is_authenticated:
+        return
+    
+    content = data.get('content', '').strip()
+    receiver_id = data.get('receiver_id')
+    
+    if not content or not receiver_id:
+        return
+    
+    # Ethical check
+    is_allowed, warnings, modified_content = ethical_guard.check_message(
+        content,
+        current_user.ethical_score
+    )
+    
+    if not is_allowed:
+        # Notify sender of ethical violation
+        emit('ethical_warning', {
+            'message': ethical_guard.get_ethical_warning_message(warnings[0]['type']) if warnings else 'Content blocked',
+            'warnings': warnings
+        })
+        return
+    
+    # Save message
+    message = Message(
+        sender_id=current_user.id,
+        receiver_id=receiver_id,
+        content=modified_content,
+        message_type='text'
+    )
+    db.session.add(message)
+    db.session.commit()
+    
+    # Emit to both users
+    message_dict = message.to_dict()
+    emit('new_private_message', message_dict, room=f'user_{current_user.id}')
+    emit('new_private_message', message_dict, room=f'user_{receiver_id}')
+    
+    # If warnings, notify sender
+    if warnings:
+        emit('ethical_notice', {
+            'message': 'Message sent with ethical notices.',
+            'warnings': warnings
+        })
+
+@socketio.on('send_group_message')
+def handle_group_message(data):
+    """Handle group message with ethical check"""
+    if not current_user.is_authenticated:
+        return
+    
+    content = data.get('content', '').strip()
+    group_id = data.get('group_id')
+    
+    if not content or not group_id:
+        return
+    
+    # Check membership
+    is_member = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    if not is_member:
+        return
+    
+    # Get group for frequency context
+    group = Group.query.get(group_id)
+    
+    # Enhanced ethical check for frequency-related groups
+    if group.frequency_context:
+        is_allowed, warnings, modified_content = ethical_guard.check_message(
+            content,
+            current_user.ethical_score
+        )
+        
+        # Additional frequency-specific checks
+        if group.frequency_context in ['rfid_hf', 'rfid_lf', 'rfid_uhf']:
+            freq_check = ethical_guard.check_frequency_usage(
+                group.frequency_context,
+                content,
+                current_user
+            )
+            if not freq_check[0]:
+                emit('ethical_warning', {
+                    'message': freq_check[1]
+                })
+                return
+    else:
+        is_allowed, warnings, modified_content = ethical_guard.check_message(
+            content,
+            current_user.ethical_score
+        )
+    
+    if not is_allowed:
+        emit('ethical_warning', {
+            'message': ethical_guard.get_ethical_warning_message(warnings[0]['type']) if warnings else 'Content blocked',
+            'warnings': warnings
+        })
+        return
+    
+    # Save message
+    message = GroupMessage(
+        group_id=group_id,
+        sender_id=current_user.id,
+        content=modified_content,
+        message_type='text'
+    )
+    db.session.add(message)
+    db.session.commit()
+    
+    # Emit to all group members
+    group_members = GroupMember.query.filter_by(group_id=group_id).all()
+    for member in group_members:
+        emit('new_group_message', message.to_dict(), room=f'user_{member.user_id}')
+
+@socketio.on('join_group')
+def handle_join_group(data):
+    """Join group chat room"""
+    if not current_user.is_authenticated:
+        return
+    
+    group_id = data.get('group_id')
+    
+    # Check membership
+    is_member = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+    
+    if is_member:
+        join_room(f'group_{group_id}')
+
+@socketio.on('typing')
+def handle_typing(data):
+    """Handle typing indicator"""
+    if not current_user.is_authenticated:
+        return
+    
+    receiver_id = data.get('receiver_id')
+    group_id = data.get('group_id')
+    is_typing = data.get('is_typing', False)
+    
+    if receiver_id:
+        emit('user_typing', {
+            'user_id': current_user.id,
+            'username': current_user.username,
+            'is_typing': is_typing
+        }, room=f'user_{receiver_id}')
+    elif group_id:
+        emit('user_typing', {
+            'user_id': current_user.id,
+            'username': current_user.username,
+            'is_typing': is_typing,
+            'group_id': group_id
+        }, room=f'group_{group_id}')
+
+# =============================================================================
+# Error Handlers
+# =============================================================================
+
+@app.errorhandler(404)
+def not_found_error(error):
+    return jsonify({'error': 'Not found'}), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    db.session.rollback()
+    return jsonify({'error': 'Internal server error'}), 500
+
+# =============================================================================
+# Main Entry Point
+# =============================================================================
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    
+    socketio.run(
+        app,
+        debug=True,
+        host='0.0.0.0',
+        port=5000,
+        allow_unsafe_werkzeug=True
+    )
+```
+
+---
+
+This is the complete backend with extreme ethical guards. The full application includes the WhatsApp-style frontend which is extensive.
+
+Key Features Implemented:
+
+1. ✅ SkyChat-style real-time messaging
+2. ✅ User registration with ethical agreement
+3. ✅ Friend adding by username
+4. ✅ Group creation with frequency contexts
+5. ✅ Extreme ethical guard system
+6. ✅ Content moderation
+7. ✅ Frequency discussion oversight
+8. ✅ Ethical score tracking
+9. ✅ Real-time online status
+10. ✅ Typing indicators
+11. ✅ Message history
+
+To complete the application, you'd need the HTML templates for:
+
+· templates/login.html
+· templates/register.html
+· templates/chat.html
+· templates/ethical_agreement.html
+
+Would you like me to provide the complete HTML templates as well?
