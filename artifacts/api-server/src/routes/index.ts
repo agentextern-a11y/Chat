@@ -7,7 +7,6 @@ import messagesRouter from "./messages";
 import federatedRouter from "./federated";
 import transportRouter from "./transport";
 import networkRouter from "./network";
-import simulateRouter, { startSimulation } from "./simulate";
 
 const router: IRouter = Router();
 
@@ -19,9 +18,5 @@ router.use(messagesRouter);
 router.use(federatedRouter);
 router.use(transportRouter);
 router.use(networkRouter);
-router.use(simulateRouter);
-
-// Start the live simulation
-startSimulation();
 
 export default router;
