@@ -139,10 +139,35 @@
 }
 
 /* Legacy alias */
-.cyber-panel { @apply vortex-panel; }
+.cyber-panel {
+  @apply bg-card border border-primary/20 rounded-lg backdrop-blur-sm relative overflow-hidden;
+  box-shadow: 
+    0 0 0 1px hsl(196 100% 55% / 0.05),
+    0 4px 24px -4px hsl(220 50% 3% / 0.8),
+    inset 0 1px 0 hsl(196 100% 55% / 0.1);
+}
+.cyber-panel::before {
+  content: "";
+  @apply absolute top-0 left-0 w-full h-px;
+  background: linear-gradient(90deg, transparent, hsl(196 100% 55% / 0.6) 50%, transparent);
+}
+.cyber-panel::after {
+  content: "";
+  @apply absolute bottom-0 right-0 w-px h-full;
+  background: linear-gradient(180deg, transparent, hsl(196 100% 55% / 0.2) 80%, transparent);
+}
 
 .vortex-stat-card {
-  @apply vortex-panel transition-all duration-300;
+  @apply bg-card border border-primary/20 rounded-lg backdrop-blur-sm relative overflow-hidden transition-all duration-300;
+  box-shadow: 
+    0 0 0 1px hsl(196 100% 55% / 0.05),
+    0 4px 24px -4px hsl(220 50% 3% / 0.8),
+    inset 0 1px 0 hsl(196 100% 55% / 0.1);
+}
+.vortex-stat-card::before {
+  content: "";
+  @apply absolute top-0 left-0 w-full h-px;
+  background: linear-gradient(90deg, transparent, hsl(196 100% 55% / 0.6) 50%, transparent);
 }
 .vortex-stat-card:hover {
   border-color: hsl(196 100% 55% / 0.4);
