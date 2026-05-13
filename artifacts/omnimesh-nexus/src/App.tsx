@@ -6,9 +6,7 @@ import Login from "@/pages/Login";
 import Chat from "@/pages/Chat";
 
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { staleTime: 4000, retry: 1 },
-  },
+  defaultOptions: { queries: { staleTime: 4000, retry: 1 } },
 });
 
 function AppCore() {
@@ -16,16 +14,18 @@ function AppCore() {
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center"
-        style={{ background: "#05070E" }}>
-        <div className="text-center space-y-4">
-          <div className="relative w-12 h-12 mx-auto">
-            <div className="absolute inset-0 rounded-full border border-violet-500/20 animate-ping" />
-            <div className="absolute inset-1 rounded-full border-2 border-violet-500 border-t-transparent animate-spin" />
+      <div className="min-h-screen w-full flex items-center justify-center" style={{ background: "#08080C" }}>
+        <div className="text-center space-y-5">
+          <div className="relative w-14 h-14 mx-auto">
+            <div className="absolute inset-0 rounded-full border border-yellow-600/20 animate-ping" />
+            <div className="absolute inset-1 rounded-full border-2 border-t-transparent animate-spin"
+              style={{ borderColor: "rgba(201,162,39,0.6)", borderTopColor: "transparent" }} />
+            <div className="absolute inset-3 rounded-full border animate-spin"
+              style={{ borderColor: "rgba(201,162,39,0.2)", animationDirection: "reverse", animationDuration: "1.5s" }} />
           </div>
-          <p className="text-[10px] tracking-[0.3em] uppercase"
-            style={{ fontFamily: "Courier New, monospace", color: "rgba(120,80,255,0.5)" }}>
-            Initializing...
+          <p className="text-[10px] tracking-[0.4em] uppercase"
+            style={{ fontFamily: "Share Tech Mono, monospace", color: "rgba(201,162,39,0.45)" }}>
+            Initializing nexus...
           </p>
         </div>
       </div>

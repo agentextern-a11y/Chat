@@ -5,6 +5,7 @@ export const chatUsersTable = pgTable("chat_users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: varchar("username", { length: 32 }).notNull().unique(),
   passwordHash: varchar("password_hash").notNull(),
+  recoveryCodeHash: varchar("recovery_code_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
 });

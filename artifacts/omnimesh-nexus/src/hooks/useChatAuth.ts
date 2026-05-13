@@ -25,16 +25,16 @@ export function useChatAuth() {
   const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
 
   useEffect(() => {
-    const token = localStorage.getItem("vortex_token");
-    const userRaw = localStorage.getItem("vortex_user");
+    const token = localStorage.getItem("nexus_token");
+    const userRaw = localStorage.getItem("nexus_user");
     if (token && userRaw) {
       try {
         const user = JSON.parse(userRaw);
         setState({ user, token, loading: false });
         chatFetch("/chat/me", token).then(r => {
           if (!r.ok) {
-            localStorage.removeItem("vortex_token");
-            localStorage.removeItem("vortex_user");
+            localStorage.removeItem("nexus_token");
+            localStorage.removeItem("nexus_user");
             setState({ user: null, token: null, loading: false });
           }
         });
@@ -44,49 +44,45 @@ export function useChatAuth() {
     setState({ user: null, token: null, loading: false });
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, recoveryCode?: string) => {
     const r = await chatFetch("/chat/login", null, {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password: password || undefined, recoveryCode: recoveryCode || undefined }),
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error ?? "Login failed");
-    localStorage.setItem("vortex_token", data.token);
-    localStorage.setItem("vortex_user", JSON.stringify(data.user));
+    localStorage.setItem("nexus_token", data.token);
+    localStorage.setItem("nexus_user", JSON.stringify(data.user));
     setState({ user: data.user, token: data.token, loading: false });
     return data;
   }, []);
 
-  const register = useCallback(async (username: string, password: string) => {
+  const register = useCallback(async (username: string, password: string): Promise<{ recoveryCode: string }> => {
     const r = await chatFetch("/chat/register", null, {
       method: "POST",
       body: JSON.stringify({ username, password }),
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error ?? "Registration failed");
-    localStorage.setItem("vortex_token", data.token);
-    localStorage.setItem("vortex_user", JSON.stringify(data.user));
+    localStorage.setItem("nexus_token", data.token);
+    localStorage.setItem("nexus_user", JSON.stringify(data.user));
     setState({ user: data.user, token: data.token, loading: false });
-    return data;
+    return { recoveryCode: data.recoveryCode };
   }, []);
 
   const logout = useCallback(async () => {
-    const token = localStorage.getItem("vortex_token");
-    if (token) {
-      await chatFetch("/chat/logout", token, { method: "POST" }).catch(() => {});
-    }
-    localStorage.removeItem("vortex_token");
-    localStorage.removeItem("vortex_user");
+    const token = localStorage.getItem("nexus_token");
+    if (token) await chatFetch("/chat/logout", token, { method: "POST" }).catch(() => {});
+    localStorage.removeItem("nexus_token");
+    localStorage.removeItem("nexus_user");
     setState({ user: null, token: null, loading: false });
   }, []);
 
   const deepFreeze = useCallback(async () => {
-    const token = localStorage.getItem("vortex_token");
-    if (token) {
-      await chatFetch("/chat/sos", token, { method: "POST" }).catch(() => {});
-    }
-    localStorage.removeItem("vortex_token");
-    localStorage.removeItem("vortex_user");
+    const token = localStorage.getItem("nexus_token");
+    if (token) await chatFetch("/chat/sos", token, { method: "POST" }).catch(() => {});
+    localStorage.removeItem("nexus_token");
+    localStorage.removeItem("nexus_user");
     setState({ user: null, token: null, loading: false });
   }, []);
 
