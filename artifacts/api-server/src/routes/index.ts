@@ -7,6 +7,7 @@ import messagesRouter from "./messages";
 import federatedRouter from "./federated";
 import transportRouter from "./transport";
 import networkRouter from "./network";
+import chatRouter from "./chat";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(messagesRouter);
 router.use(federatedRouter);
 router.use(transportRouter);
 router.use(networkRouter);
+router.use(chatRouter);
 
 export default router;

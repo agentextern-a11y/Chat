@@ -1,17 +1,9 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useAuth } from "@workspace/replit-auth-web";
-import { AppLayout } from "@/components/layout/AppLayout";
-import Dashboard from "@/pages/Dashboard";
-import Nodes from "@/pages/Nodes";
-import Bridges from "@/pages/Bridges";
-import AIRouter from "@/pages/AIRouter";
-import FederatedLearning from "@/pages/FederatedLearning";
-import MessageLog from "@/pages/MessageLog";
-import NotFound from "@/pages/not-found";
-import Landing from "@/pages/Landing";
+import { useChatAuth } from "@/hooks/useChatAuth";
+import Login from "@/pages/Login";
+import Chat from "@/pages/Chat";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,64 +11,39 @@ const queryClient = new QueryClient({
   },
 });
 
-function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isLoading, isAuthenticated, login } = useAuth();
+function AppCore() {
+  const { user, token, loading, login, register, logout, deepFreeze } = useChatAuth();
 
-  if (isLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center"
-        style={{ background: "linear-gradient(135deg, #EAFBFF 0%, #89F7FE 30%, #5AC8FA 60%, #7B61FF 100%)" }}>
-        <div className="text-center space-y-6">
-          <div className="relative w-16 h-16 mx-auto">
-            <div className="absolute inset-0 rounded-full border border-cyan-300/40 animate-ping" />
-            <div className="absolute inset-1 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
-            <div className="absolute inset-3 rounded-full border border-cyan-300/40 animate-spin"
-              style={{ animationDirection: "reverse", animationDuration: "1.5s" }} />
+        style={{ background: "#05070E" }}>
+        <div className="text-center space-y-4">
+          <div className="relative w-12 h-12 mx-auto">
+            <div className="absolute inset-0 rounded-full border border-violet-500/20 animate-ping" />
+            <div className="absolute inset-1 rounded-full border-2 border-violet-500 border-t-transparent animate-spin" />
           </div>
-          <div className="space-y-1">
-            <p className="font-bold tracking-[0.2em] text-white/90"
-              style={{ fontFamily: "Space Grotesk, sans-serif", textShadow: "0 0 20px rgba(0,245,255,0.5)" }}>
-              AUTHENTICATING
-            </p>
-            <p className="text-white/50 text-xs font-mono">Establishing secure session...</p>
-          </div>
+          <p className="text-[10px] tracking-[0.3em] uppercase"
+            style={{ fontFamily: "Courier New, monospace", color: "rgba(120,80,255,0.5)" }}>
+            Initializing...
+          </p>
         </div>
       </div>
     );
   }
 
-  if (!isAuthenticated) {
-    return <Landing onLogin={login} />;
+  if (!user || !token) {
+    return <Login onLogin={login} onRegister={register} />;
   }
 
-  return <>{children}</>;
-}
-
-function Router() {
-  return (
-    <AppLayout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/nodes" component={Nodes} />
-        <Route path="/bridges" component={Bridges} />
-        <Route path="/ai-router" component={AIRouter} />
-        <Route path="/federated" component={FederatedLearning} />
-        <Route path="/messages" component={MessageLog} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppLayout>
-  );
+  return <Chat user={user} token={token} onLogout={logout} onDeepFreeze={deepFreeze} />;
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <AuthGate>
-            <Router />
-          </AuthGate>
-        </WouterRouter>
+        <AppCore />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
