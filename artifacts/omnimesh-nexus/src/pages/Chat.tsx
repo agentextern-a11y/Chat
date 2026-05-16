@@ -1,9 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import {
-  Send, LogOut, Users, MessageSquare, Home, Settings,
-  Search, Check, CheckCheck, Loader, Shield, Trash2, X, Wifi, WifiOff
-} from "lucide-react"
+import { Send, X, Lock, Paperclip, Shield, Loader, Users, Settings, Trash2, LogOut, ArrowLeft, Check, CheckCheck } from "lucide-react"
 import { chatFetch } from "@/hooks/useChatAuth"
 import type { ChatUser } from "@/hooks/useChatAuth"
 
@@ -25,14 +22,9 @@ function timeAgo(ts: string) {
   return `${Math.floor(d / 86400000)}d`
 }
 function initials(name: string) { return name.slice(0, 2).toUpperCase() }
-function avatarColor(name: string) {
-  const colors = ["#C9A227","#8B6914","#A07D18","#D4AF37","#B8960C","#E8C84A"]
-  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % colors.length
-  return colors[h]
-}
 
-// ── Animated particle background ─────────────────────────────────────────────
-function ChatBackground() {
+// ── Animated glitch background ───────────────────────────────────────────────
+function GlitchBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = canvasRef.current; if (!c) return
@@ -40,52 +32,117 @@ function ChatBackground() {
     let w = (c.width = window.innerWidth); let h = (c.height = window.innerHeight)
     const onResize = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight }
     window.addEventListener("resize", onResize)
-    const particles = Array.from({ length: 40 }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      vy: -(Math.random() * 0.25 + 0.05), vx: (Math.random() - 0.5) * 0.15,
-      r: Math.random() * 1.2 + 0.3, o: Math.random() * 0.25 + 0.05, phase: Math.random() * Math.PI * 2,
-    }))
     let frame = 0; let animId: number
+
+    const stars = Array.from({ length: 120 }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 1.2 + 0.2, o: Math.random() * 0.6 + 0.1, twinkle: Math.random() * Math.PI * 2
+    }))
+
     const draw = () => {
-      ctx.fillStyle = "rgba(8,8,12,0.15)"; ctx.fillRect(0, 0, w, h)
-      particles.forEach(p => {
-        p.y += p.vy; p.x += p.vx + Math.sin(frame * 0.008 + p.phase) * 0.2
-        if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w }
-        const pulse = 0.5 + 0.5 * Math.sin(frame * 0.025 + p.phase)
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(201,162,39,${p.o * pulse})`; ctx.fill()
+      ctx.fillStyle = "rgba(6,4,14,0.2)"; ctx.fillRect(0, 0, w, h)
+
+      // Nebula glow blobs
+      const t = frame * 0.004
+      const blobs = [
+        { x: w * 0.15, y: h * 0.25, rx: 300, ry: 200, color: "rgba(100,40,180,0.04)" },
+        { x: w * 0.8, y: h * 0.6, rx: 250, ry: 350, color: "rgba(0,200,255,0.025)" },
+        { x: w * 0.5 + Math.sin(t) * 60, y: h * 0.45, rx: 400, ry: 200, color: "rgba(80,0,160,0.03)" },
+      ]
+      blobs.forEach(b => {
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, Math.max(b.rx, b.ry))
+        g.addColorStop(0, b.color); g.addColorStop(1, "transparent")
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
       })
+
+      // Stars
+      stars.forEach(s => {
+        s.twinkle += 0.015
+        const a = s.o * (0.5 + 0.5 * Math.sin(s.twinkle))
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(180,140,255,${a})`; ctx.fill()
+      })
+
+      // Occasional glitch horizontal scan lines
+      if (frame % 90 < 4) {
+        const glitchY = Math.random() * h
+        const glitchH = Math.random() * 6 + 1
+        ctx.fillStyle = `rgba(0,255,220,${Math.random() * 0.08})`
+        ctx.fillRect(0, glitchY, w, glitchH)
+      }
+
       frame++; animId = requestAnimationFrame(draw)
     }
-    ctx.fillStyle = "#08080C"; ctx.fillRect(0, 0, w, h); draw()
+    ctx.fillStyle = "#06040E"; ctx.fillRect(0, 0, w, h); draw()
     return () => { cancelAnimationFrame(animId); window.removeEventListener("resize", onResize) }
   }, [])
   return <canvas ref={canvasRef} className="fixed inset-0 w-full h-full pointer-events-none z-0" />
 }
 
+// ── Glitch CSS injection ─────────────────────────────────────────────────────
+const glitchCSS = `
+@keyframes glitch-border {
+  0%,100% { clip-path: inset(0 0 98% 0); transform: translateX(0); opacity:0.7; }
+  20% { clip-path: inset(15% 0 80% 0); transform: translateX(-4px); opacity:1; }
+  40% { clip-path: inset(50% 0 45% 0); transform: translateX(3px); opacity:0.8; }
+  60% { clip-path: inset(80% 0 10% 0); transform: translateX(-2px); opacity:1; }
+  80% { clip-path: inset(30% 0 60% 0); transform: translateX(5px); opacity:0.6; }
+}
+@keyframes glitch-shift {
+  0%,95%,100% { transform:translateX(0) skewX(0); opacity:1; }
+  96% { transform:translateX(-3px) skewX(-1deg); opacity:0.9; }
+  97% { transform:translateX(3px) skewX(1deg); opacity:0.95; }
+  98% { transform:translateX(-1px); opacity:1; }
+}
+@keyframes scan-line {
+  0% { top:-4px; }
+  100% { top:100%; }
+}
+@keyframes pulse-dot {
+  0%,100% { opacity:1; box-shadow: 0 0 6px #0FFFFF; }
+  50% { opacity:0.4; box-shadow: 0 0 2px #0FFFFF; }
+}
+.glitch-frame {
+  animation: glitch-shift 8s infinite;
+}
+.glitch-overlay {
+  position:absolute; inset:0; pointer-events:none;
+  background: linear-gradient(90deg, transparent 0%, rgba(0,255,220,0.03) 50%, transparent 100%);
+  animation: glitch-border 6s infinite;
+  border: 1px solid rgba(0,255,220,0.6);
+}
+.scan-line {
+  position:absolute; left:0; right:0; height:2px; pointer-events:none;
+  background: linear-gradient(90deg, transparent, rgba(140,80,255,0.15), transparent);
+  animation: scan-line 4s linear infinite;
+}
+.pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+`
+
 interface ChatProps { user: ChatUser; token: string; onLogout: () => void; onDeepFreeze: () => void }
 
-type NavItem = "home" | "chat" | "users" | "settings"
+type View = "chat" | "users" | "settings"
 
 export default function Chat({ user, token, onLogout, onDeepFreeze }: ChatProps) {
-  const [nav, setNav] = useState<NavItem>("chat")
+  const [view, setView] = useState<View>("users")
   const [users, setUsers] = useState<ConvUser[]>([])
   const [activeUser, setActiveUser] = useState<ConvUser | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
-  const [search, setSearch] = useState("")
-  const [sosOpen, setSosOpen] = useState(false)
-  const [sosCountdown, setSosCountdown] = useState(5)
   const [connected, setConnected] = useState(true)
   const [loadingMsgs, setLoadingMsgs] = useState(false)
+  const [sosOpen, setSosOpen] = useState(false)
+  const [sosCountdown, setSosCountdown] = useState(5)
+  const [showMenu, setShowMenu] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const lastPollRef = useRef(new Date())
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const mono = { fontFamily: "Share Tech Mono, monospace" }
   const orb = { fontFamily: "Orbitron, sans-serif" }
-  const gold = "#C9A227"
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -126,7 +183,7 @@ export default function Chat({ user, token, onLogout, onDeepFreeze }: ChatProps)
             lastPollRef.current = new Date()
             if (activeUser) {
               const rel = d.messages.filter((m: Message) => m.senderId === activeUser.id)
-              if (rel.length) setMessages(prev => { const ids = new Set(prev.map(m => m.id)); return [...prev, ...rel.filter((m: Message) => !ids.has(m.id))] })
+              if (rel.length) setMessages(prev => { const ids = new Set(prev.map(x => x.id)); return [...prev, ...rel.filter((m: Message) => !ids.has(m.id))] })
             }
             fetchUsers()
           }
@@ -142,7 +199,7 @@ export default function Chat({ user, token, onLogout, onDeepFreeze }: ChatProps)
   const sendMessage = useCallback(async () => {
     if (!input.trim() || !activeUser || sending) return
     const content = input.trim(); setInput(""); setSending(true)
-    if (textareaRef.current) { textareaRef.current.style.height = "auto" }
+    if (inputRef.current) inputRef.current.style.height = "auto"
     try {
       const r = await chatFetch("/chat/messages", token, { method: "POST", body: JSON.stringify({ receiverId: activeUser.id, content }) })
       if (r.ok) { const d = await r.json(); setMessages(prev => [...prev, d.message]); fetchUsers() }
@@ -158,398 +215,348 @@ export default function Chat({ user, token, onLogout, onDeepFreeze }: ChatProps)
     return () => clearInterval(t)
   }, [sosOpen, onDeepFreeze])
 
-  const filteredUsers = users.filter(u => u.username.toLowerCase().includes(search.toLowerCase()))
-
-  const sidebarBg = "rgba(10,8,4,0.95)"
-  const panelBg = "rgba(14,12,6,0.88)"
-  const borderGold = "rgba(201,162,39,0.15)"
+  const openChat = (u: ConvUser) => { setActiveUser(u); setView("chat") }
 
   return (
-    <div className="h-screen w-full flex relative overflow-hidden" style={{ background: "#08080C" }}>
-      <ChatBackground />
+    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden" style={{ background: "#06040E" }}>
+      <style>{glitchCSS}</style>
+      <GlitchBackground />
+
+      {/* ── Corner glitch accents ── */}
+      <div className="fixed top-0 left-0 w-32 h-32 pointer-events-none z-10" style={{ background: "radial-gradient(circle at 0% 0%, rgba(0,255,220,0.12) 0%, transparent 70%)" }} />
+      <div className="fixed bottom-0 right-0 w-48 h-48 pointer-events-none z-10" style={{ background: "radial-gradient(circle at 100% 100%, rgba(140,40,255,0.15) 0%, transparent 65%)" }} />
+      <div className="fixed top-0 right-0 w-24 h-24 pointer-events-none z-10" style={{ background: "radial-gradient(circle at 100% 0%, rgba(80,0,200,0.1) 0%, transparent 70%)" }} />
 
       {/* ══════════════════════════════════════════════════════════
-          LEFT SIDEBAR
+          MAIN CHAT WINDOW
       ══════════════════════════════════════════════════════════ */}
-      <div className="relative z-10 flex-shrink-0 flex flex-col w-[220px]"
-        style={{ background: sidebarBg, borderRight: `1px solid ${borderGold}`, backdropFilter: "blur(20px)" }}>
+      <div className="relative z-20 w-full max-w-lg mx-4 my-4 glitch-frame" style={{ minHeight: "85vh", maxHeight: "92vh", display: "flex", flexDirection: "column" }}>
+        {/* Glitch overlay border */}
+        <div className="glitch-overlay rounded-lg z-10" />
+        {/* Scan line */}
+        <div className="scan-line z-10" />
 
-        {/* Logo */}
-        <div className="flex flex-col items-center py-5 px-4" style={{ borderBottom: `1px solid ${borderGold}` }}>
-          <motion.img
-            src={`${import.meta.env.BASE_URL}nexus-logo.png`} alt="NEXUS"
-            className="w-14 h-14 object-contain mb-2"
-            animate={{ filter: ["drop-shadow(0 0 8px rgba(201,162,39,0.4))", "drop-shadow(0 0 18px rgba(201,162,39,0.75))", "drop-shadow(0 0 8px rgba(201,162,39,0.4))"] }}
-            transition={{ repeat: Infinity, duration: 3.5, ease: "easeInOut" }} />
-          <div className="text-center">
-            <div className="text-xs font-black tracking-widest leading-none" style={{ ...orb, color: gold }}>NEXUS</div>
-            <div className="text-[8px] tracking-[0.3em]" style={{ ...mono, color: "rgba(201,162,39,0.45)" }}>OBSCURA</div>
-          </div>
-        </div>
+        {/* Outer border frame */}
+        <div className="flex-1 flex flex-col rounded-lg overflow-hidden"
+          style={{ background: "rgba(8,5,20,0.97)", border: "1px solid rgba(120,50,255,0.5)", boxShadow: "0 0 40px rgba(100,30,220,0.25), inset 0 0 60px rgba(0,0,0,0.5)", backdropFilter: "blur(20px)" }}>
 
-        {/* User badge */}
-        <div className="px-3 py-3 mx-3 mt-3 rounded-xl" style={{ background: "rgba(201,162,39,0.06)", border: `1px solid ${borderGold}` }}>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
-              style={{ background: avatarColor(user.username), color: "#000", ...orb }}>
-              {initials(user.username)}
-            </div>
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold truncate" style={{ ...mono, color: gold }}>@{user.username}</div>
-              <div className="flex items-center gap-1">
-                <div className="w-1.5 h-1.5 rounded-full" style={{ background: connected ? "#10B981" : "#EF4444", boxShadow: connected ? "0 0 5px #10b981" : "none" }} />
-                <span className="text-[8px]" style={{ ...mono, color: "rgba(201,162,39,0.35)" }}>{connected ? "ONLINE" : "OFFLINE"}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 px-3 mt-4 space-y-1">
-          {([
-            { key: "home", icon: Home, label: "Home" },
-            { key: "chat", icon: MessageSquare, label: "Chat" },
-            { key: "users", icon: Users, label: "Users" },
-            { key: "settings", icon: Settings, label: "Settings" },
-          ] as { key: NavItem; icon: any; label: string }[]).map(({ key, icon: Icon, label }) => (
-            <button key={key} onClick={() => { setNav(key); if (key === "chat") setActiveUser(null) }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all duration-200 hover:scale-[1.01]"
-              style={{
-                background: nav === key ? "rgba(201,162,39,0.12)" : "transparent",
-                border: nav === key ? `1px solid rgba(201,162,39,0.25)` : "1px solid transparent",
-                color: nav === key ? gold : "rgba(201,162,39,0.45)",
-              }}>
-              <Icon className="w-4 h-4 flex-shrink-0" style={{ color: nav === key ? gold : "rgba(201,162,39,0.35)" }} />
-              <span style={{ ...mono, fontSize: 12 }}>{label}</span>
-              {nav === key && <motion.div layoutId="nav-indicator" className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: gold }} />}
-            </button>
-          ))}
-        </nav>
-
-        {/* SOS + Logout */}
-        <div className="px-3 pb-4 space-y-2">
-          <button onClick={() => setSosOpen(true)}
-            className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold tracking-wider uppercase transition-all hover:scale-[1.02] active:scale-[0.98]"
-            style={{ background: "rgba(220,30,50,0.08)", border: "1px solid rgba(220,30,50,0.25)", color: "#FF3355", ...mono }}>
-            <Trash2 className="w-3.5 h-3.5" /> SOS Destroy
-          </button>
-          <button onClick={onLogout}
-            className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs transition-all hover:scale-[1.02] opacity-50 hover:opacity-90"
-            style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}`, color: "rgba(201,162,39,0.6)", ...mono }}>
-            <LogOut className="w-3.5 h-3.5" /> Sign Out
-          </button>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════
-          CENTER — CHAT or OTHER VIEWS
-      ══════════════════════════════════════════════════════════ */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0" style={{ background: panelBg, backdropFilter: "blur(16px)" }}>
-
-        {/* ── HOME view ── */}
-        {nav === "home" && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
-            <motion.img src={`${import.meta.env.BASE_URL}nexus-logo.png`} alt="NEXUS" className="w-28 h-28 object-contain"
-              animate={{ filter: ["drop-shadow(0 0 12px rgba(201,162,39,0.5))", "drop-shadow(0 0 28px rgba(201,162,39,0.85))", "drop-shadow(0 0 12px rgba(201,162,39,0.5))"] }}
-              transition={{ repeat: Infinity, duration: 3.5 }} />
-            <div className="text-center">
-              <div className="text-xl font-black tracking-widest mb-1" style={{ ...orb, color: gold }}>NEXUS OBSCURA</div>
-              <div className="text-xs" style={{ ...mono, color: "rgba(201,162,39,0.4)" }}>Sovereign encrypted mesh · Zero trace protocol</div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 w-full max-w-sm mt-2">
-              {[
-                { icon: MessageSquare, label: "Messages", count: users.filter(u => u.lastMessage).length },
-                { icon: Users, label: "Operators", count: users.length },
-                { icon: Wifi, label: "Status", count: connected ? "LIVE" : "OFFLINE" },
-                { icon: Shield, label: "Encryption", count: "AES-256" },
-              ].map(({ icon: Icon, label, count }) => (
-                <div key={label} className="p-4 rounded-2xl text-center" style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}` }}>
-                  <Icon className="w-5 h-5 mx-auto mb-2" style={{ color: gold }} />
-                  <div className="text-xs font-bold" style={{ ...orb, color: gold, fontSize: 10 }}>{count}</div>
-                  <div className="text-[9px] mt-0.5" style={{ ...mono, color: "rgba(201,162,39,0.35)" }}>{label}</div>
-                </div>
-              ))}
-            </div>
-            <button onClick={() => setNav("chat")}
-              className="px-8 py-3 rounded-2xl text-xs font-black tracking-widest uppercase transition-all hover:scale-105 active:scale-95"
-              style={{ ...orb, background: "linear-gradient(135deg, #C9A227, #8B6914)", color: "#000", boxShadow: "0 0 24px rgba(201,162,39,0.3)" }}>
-              Open Chat
-            </button>
-          </div>
-        )}
-
-        {/* ── SETTINGS view ── */}
-        {nav === "settings" && (
-          <div className="flex-1 flex flex-col p-6 gap-4">
-            <div className="text-xs font-black tracking-widest mb-2" style={{ ...orb, color: gold }}>SETTINGS</div>
-            <div className="p-4 rounded-2xl" style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}` }}>
-              <div className="text-[10px] font-bold mb-3" style={{ ...mono, color: gold }}>ACCOUNT</div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-black" style={{ background: avatarColor(user.username), color: "#000", ...orb }}>
-                  {initials(user.username)}
+          {/* ── HEADER ── */}
+          <div className="flex-shrink-0 relative" style={{ borderBottom: "1px solid rgba(120,50,255,0.3)" }}>
+            {/* Top strip */}
+            <div className="flex items-center justify-between px-4 py-3">
+              <div className="flex items-center gap-3">
+                {/* Purple globe icon */}
+                <div className="w-8 h-8 rounded-full flex items-center justify-center relative"
+                  style={{ background: "radial-gradient(circle at 35% 35%, #9B6FFF, #4A1F9E)", boxShadow: "0 0 16px rgba(140,80,255,0.7), 0 0 4px rgba(0,255,220,0.3)" }}>
+                  <div className="absolute inset-0 rounded-full" style={{ background: "radial-gradient(circle at 65% 65%, transparent 60%, rgba(0,255,220,0.25))" }} />
+                  {/* Globe grid lines */}
+                  <svg width="28" height="28" viewBox="0 0 28 28" className="absolute inset-0" style={{ opacity: 0.5 }}>
+                    <circle cx="14" cy="14" r="12" fill="none" stroke="rgba(0,255,220,0.4)" strokeWidth="0.5"/>
+                    <ellipse cx="14" cy="14" rx="6" ry="12" fill="none" stroke="rgba(0,255,220,0.3)" strokeWidth="0.5"/>
+                    <line x1="2" y1="14" x2="26" y2="14" stroke="rgba(0,255,220,0.3)" strokeWidth="0.5"/>
+                    <line x1="2" y1="9" x2="26" y2="9" stroke="rgba(0,255,220,0.2)" strokeWidth="0.5"/>
+                    <line x1="2" y1="19" x2="26" y2="19" stroke="rgba(0,255,220,0.2)" strokeWidth="0.5"/>
+                  </svg>
                 </div>
                 <div>
-                  <div className="text-sm font-bold" style={{ ...mono, color: gold }}>@{user.username}</div>
-                  <div className="text-[9px]" style={{ ...mono, color: "rgba(201,162,39,0.35)" }}>Operator Identity</div>
+                  <div className="font-black tracking-widest text-sm" style={{ ...orb, color: "#E8E0FF", textShadow: "0 0 12px rgba(180,140,255,0.8)", fontSize: 14 }}>NEXUS OBSCURA</div>
                 </div>
               </div>
-            </div>
-            <div className="p-4 rounded-2xl" style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}` }}>
-              <div className="text-[10px] font-bold mb-2" style={{ ...mono, color: gold }}>SECURITY</div>
-              {[["Encryption", "AES-256 E2E"], ["Zero-Knowledge", "Enabled"], ["Session TTL", "24 hours"], ["Mesh Protocol", "Active"]].map(([k, v]) => (
-                <div key={k} className="flex justify-between py-1.5 text-[10px]" style={{ borderBottom: `1px solid ${borderGold}` }}>
-                  <span style={{ ...mono, color: "rgba(201,162,39,0.45)" }}>{k}</span>
-                  <span style={{ ...mono, color: gold }}>{v}</span>
-                </div>
-              ))}
-            </div>
-            <button onClick={() => setSosOpen(true)}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs font-bold tracking-wider uppercase transition-all hover:scale-[1.02]"
-              style={{ background: "rgba(220,30,50,0.1)", border: "1px solid rgba(220,30,50,0.3)", color: "#FF3355", ...mono }}>
-              <Trash2 className="w-4 h-4" /> SOS Deep Freeze — Destroy All Evidence
-            </button>
-          </div>
-        )}
-
-        {/* ── USERS view ── */}
-        {nav === "users" && (
-          <div className="flex-1 flex flex-col p-5 gap-3">
-            <div className="flex items-center justify-between mb-1">
-              <div className="text-xs font-black tracking-widest" style={{ ...orb, color: gold }}>OPERATORS</div>
-              <div className="text-[10px]" style={{ ...mono, color: "rgba(201,162,39,0.35)" }}>{users.length} found</div>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "rgba(201,162,39,0.35)" }} />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search operators..."
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
-                style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}`, color: "#E8D5A0", fontFamily: "Share Tech Mono, monospace", caretColor: gold }} />
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {filteredUsers.map(u => (
-                <motion.button key={u.id} whileHover={{ x: 2 }}
-                  onClick={() => { setActiveUser(u); setNav("chat") }}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left"
-                  style={{ background: "rgba(201,162,39,0.04)", border: `1px solid ${borderGold}`, transition: "all 0.15s" }}>
-                  <div className="relative flex-shrink-0">
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold"
-                      style={{ background: avatarColor(u.username), color: "#000", ...orb }}>{initials(u.username)}</div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2" style={{ borderColor: "#08080C", background: isOnline(u.lastSeenAt) ? "#10B981" : "#4B5563", boxShadow: isOnline(u.lastSeenAt) ? "0 0 6px #10b981" : "none" }} />
+              <div className="flex items-center gap-2">
+                <button onClick={() => setShowMenu(v => !v)}
+                  className="w-7 h-7 rounded flex items-center justify-center transition-all hover:opacity-80"
+                  style={{ background: "rgba(120,50,255,0.15)", border: "1px solid rgba(120,50,255,0.3)" }}>
+                  <div className="space-y-1">
+                    <div className="w-3 h-0.5 rounded" style={{ background: "rgba(180,140,255,0.7)" }} />
+                    <div className="w-3 h-0.5 rounded" style={{ background: "rgba(180,140,255,0.7)" }} />
+                    <div className="w-3 h-0.5 rounded" style={{ background: "rgba(180,140,255,0.7)" }} />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold" style={{ ...mono, color: "#E8D5A0" }}>@{u.username}</div>
-                    <div className="text-[10px]" style={{ ...mono, color: isOnline(u.lastSeenAt) ? "rgba(16,185,129,0.7)" : "rgba(201,162,39,0.3)" }}>
-                      {isOnline(u.lastSeenAt) ? "online" : u.lastSeenAt ? `${timeAgo(u.lastSeenAt)} ago` : "offline"}
-                    </div>
-                  </div>
-                  <MessageSquare className="w-4 h-4 flex-shrink-0" style={{ color: "rgba(201,162,39,0.3)" }} />
-                </motion.button>
-              ))}
-              {filteredUsers.length === 0 && (
-                <div className="text-center py-12 text-sm" style={{ ...mono, color: "rgba(201,162,39,0.25)" }}>No operators found</div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── CHAT view ── */}
-        {nav === "chat" && !activeUser && (
-          <div className="flex-1 flex flex-col">
-            {/* Conversation list */}
-            <div className="px-4 py-4 flex-shrink-0" style={{ borderBottom: `1px solid ${borderGold}` }}>
-              <div className="text-xs font-black tracking-widest mb-3" style={{ ...orb, color: gold }}>TRANSMISSIONS</div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "rgba(201,162,39,0.35)" }} />
-                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..."
-                  className="w-full pl-9 pr-4 py-2 rounded-xl text-sm outline-none"
-                  style={{ background: "rgba(201,162,39,0.05)", border: `1px solid ${borderGold}`, color: "#E8D5A0", ...mono, caretColor: gold }} />
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-              {filteredUsers.map(u => (
-                <motion.button key={u.id} whileHover={{ x: 2 }}
-                  onClick={() => setActiveUser(u)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left transition-all"
-                  style={{ background: "rgba(201,162,39,0.04)", border: "1px solid transparent" }}
-                  onMouseEnter={e => ((e.currentTarget as HTMLElement).style.borderColor = borderGold)}
-                  onMouseLeave={e => ((e.currentTarget as HTMLElement).style.borderColor = "transparent")}>
-                  <div className="relative flex-shrink-0">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold"
-                      style={{ background: avatarColor(u.username), color: "#000", ...orb }}>{initials(u.username)}</div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2" style={{ borderColor: "#08080C", background: isOnline(u.lastSeenAt) ? "#10B981" : "#374151", boxShadow: isOnline(u.lastSeenAt) ? "0 0 5px #10b981" : "none" }} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold" style={{ ...mono, color: "#E8D5A0" }}>@{u.username}</span>
-                      {u.lastMessage && <span className="text-[9px]" style={{ ...mono, color: "rgba(201,162,39,0.3)" }}>{timeAgo(u.lastMessage.sentAt)}</span>}
-                    </div>
-                    {u.lastMessage && (
-                      <div className="text-[10px] truncate mt-0.5" style={{ ...mono, color: "rgba(201,162,39,0.4)" }}>
-                        {u.lastMessage.senderId === user.id ? "you: " : ""}{u.lastMessage.content}
-                      </div>
-                    )}
-                  </div>
-                </motion.button>
-              ))}
-              {filteredUsers.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-16 gap-3">
-                  <MessageSquare className="w-8 h-8" style={{ color: "rgba(201,162,39,0.2)" }} />
-                  <span className="text-xs" style={{ ...mono, color: "rgba(201,162,39,0.25)" }}>No operators on the mesh yet</span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── ACTIVE CHAT ── */}
-        {nav === "chat" && activeUser && (
-          <>
-            {/* Chat header */}
-            <div className="flex items-center gap-3 px-5 py-3.5 flex-shrink-0" style={{ borderBottom: `1px solid ${borderGold}` }}>
-              <button onClick={() => setActiveUser(null)} className="p-1.5 rounded-lg transition-all hover:opacity-80"
-                style={{ background: "rgba(201,162,39,0.08)", border: `1px solid ${borderGold}` }}>
-                <X className="w-3.5 h-3.5" style={{ color: gold }} />
-              </button>
-              <div className="relative">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold"
-                  style={{ background: avatarColor(activeUser.username), color: "#000", ...orb }}>{initials(activeUser.username)}</div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2" style={{ borderColor: "#08080C", background: isOnline(activeUser.lastSeenAt) ? "#10B981" : "#374151", boxShadow: isOnline(activeUser.lastSeenAt) ? "0 0 5px #10b981" : "none" }} />
-              </div>
-              <div>
-                <div className="text-sm font-bold" style={{ ...mono, color: "#E8D5A0" }}>@{activeUser.username}</div>
-                <div className="text-[9px]" style={{ ...mono, color: isOnline(activeUser.lastSeenAt) ? "rgba(16,185,129,0.7)" : "rgba(201,162,39,0.3)" }}>
-                  {isOnline(activeUser.lastSeenAt) ? "ONLINE" : activeUser.lastSeenAt ? `last seen ${timeAgo(activeUser.lastSeenAt)} ago` : "OFFLINE"}
-                </div>
-              </div>
-              <div className="ml-auto flex items-center gap-1.5 text-[9px]" style={{ ...mono, color: "rgba(201,162,39,0.35)" }}>
-                <Shield className="w-3 h-3" style={{ color: gold }} /> E2E ENCRYPTED
-              </div>
-            </div>
-
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-              {loadingMsgs && <div className="flex justify-center py-8"><Loader className="w-5 h-5 animate-spin" style={{ color: "rgba(201,162,39,0.4)" }} /></div>}
-              {!loadingMsgs && messages.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-16 gap-3">
-                  <MessageSquare className="w-8 h-8" style={{ color: "rgba(201,162,39,0.2)" }} />
-                  <span className="text-xs" style={{ ...mono, color: "rgba(201,162,39,0.25)" }}>No transmissions — send the first signal</span>
-                </div>
-              )}
-              <AnimatePresence initial={false}>
-                {messages.map(msg => {
-                  const mine = msg.senderId === user.id
-                  return (
-                    <motion.div key={msg.id}
-                      initial={{ opacity: 0, y: 10, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      className={`flex ${mine ? "justify-end" : "justify-start"} items-end gap-2`}>
-                      {!mine && (
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0 mb-1"
-                          style={{ background: avatarColor(activeUser.username), color: "#000", ...orb }}>{initials(activeUser.username)}</div>
-                      )}
-                      <div className="max-w-[68%]">
-                        <div className="px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words"
-                          style={mine ? {
-                            background: "linear-gradient(135deg, rgba(201,162,39,0.75), rgba(139,105,20,0.65))",
-                            border: "1px solid rgba(201,162,39,0.4)",
-                            color: "#0A0800",
-                            borderRadius: "18px 18px 4px 18px",
-                            boxShadow: "0 4px 20px rgba(201,162,39,0.2)",
-                            fontFamily: "Share Tech Mono, monospace",
-                            fontWeight: 600,
-                          } : {
-                            background: "rgba(201,162,39,0.07)",
-                            border: "1px solid rgba(201,162,39,0.15)",
-                            color: "#E8D5A0",
-                            borderRadius: "18px 18px 18px 4px",
-                            fontFamily: "Share Tech Mono, monospace",
-                          }}>
-                          {msg.content}
-                        </div>
-                        <div className={`flex items-center gap-1 mt-1 px-1 ${mine ? "justify-end" : "justify-start"}`}>
-                          <span className="text-[9px]" style={{ ...mono, color: "rgba(201,162,39,0.3)" }}>
-                            {new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                          {mine && (msg.readAt
-                            ? <CheckCheck className="w-3 h-3" style={{ color: gold }} />
-                            : <Check className="w-3 h-3" style={{ color: "rgba(201,162,39,0.3)" }} />)}
-                        </div>
-                      </div>
-                    </motion.div>
-                  )
-                })}
-              </AnimatePresence>
-              <div ref={bottomRef} />
-            </div>
-
-            {/* Input bar */}
-            <div className="px-4 py-3 flex-shrink-0" style={{ borderTop: `1px solid ${borderGold}` }}>
-              <div className="flex items-end gap-2">
-                <textarea
-                  ref={textareaRef}
-                  value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey}
-                  placeholder="Type your message..."
-                  rows={1}
-                  className="flex-1 px-4 py-3 rounded-2xl text-sm outline-none resize-none"
-                  style={{
-                    ...mono, background: "rgba(201,162,39,0.06)", border: `1px solid rgba(201,162,39,0.2)`,
-                    color: "#E8D5A0", caretColor: gold, maxHeight: 120,
-                  }}
-                  onFocus={e => (e.target.style.borderColor = "rgba(201,162,39,0.5)")}
-                  onBlur={e => (e.target.style.borderColor = "rgba(201,162,39,0.2)")}
-                  onInput={e => { const t = e.target as HTMLTextAreaElement; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px" }}
-                />
-                <button onClick={sendMessage} disabled={!input.trim() || sending}
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 transition-all hover:scale-105 active:scale-95 disabled:opacity-30"
-                  style={{ background: "linear-gradient(135deg, #C9A227, #8B6914)", boxShadow: input.trim() ? "0 0 20px rgba(201,162,39,0.4)" : "none" }}>
-                  {sending ? <Loader className="w-4 h-4 text-black animate-spin" /> : <Send className="w-4 h-4 text-black" />}
+                </button>
+                <button onClick={onLogout}
+                  className="w-7 h-7 rounded flex items-center justify-center transition-all hover:opacity-80"
+                  style={{ background: "rgba(120,50,255,0.12)", border: "1px solid rgba(120,50,255,0.3)", color: "rgba(180,140,255,0.7)" }}>
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="text-center mt-1.5 text-[9px]" style={{ ...mono, color: "rgba(201,162,39,0.18)" }}>
-                Enter ↵ to send · AES-256 · Zero-Knowledge
+            </div>
+
+            {/* Sub-header: username + status */}
+            <div className="flex items-center justify-between px-4 pb-2.5">
+              <div className="text-xs tracking-widest uppercase" style={{ ...mono, color: "rgba(0,255,220,0.7)", fontSize: 9 }}>
+                @{activeUser ? activeUser.username : user.username}
+              </div>
+              <div className="flex items-center gap-1.5 text-[9px] tracking-widest uppercase" style={{ ...mono, color: connected ? "rgba(0,255,220,0.7)" : "rgba(255,80,80,0.7)" }}>
+                <div className="w-1.5 h-1.5 rounded-full pulse-dot" style={{ background: connected ? "#0FF" : "#FF5050" }} />
+                SECURE LINK {connected ? "ESTABLISHED" : "LOST"}
               </div>
             </div>
-          </>
-        )}
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════
-          RIGHT — ONLINE USERS
-      ══════════════════════════════════════════════════════════ */}
-      <div className="relative z-10 w-[200px] flex-shrink-0 flex flex-col"
-        style={{ background: sidebarBg, borderLeft: `1px solid ${borderGold}`, backdropFilter: "blur(20px)" }}>
-        <div className="px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${borderGold}` }}>
-          <div className="text-[10px] font-black tracking-widest" style={{ ...orb, color: gold }}>ONLINE USERS</div>
-          <div className="text-[8px] mt-0.5" style={{ ...mono, color: "rgba(201,162,39,0.3)" }}>
-            {users.filter(u => isOnline(u.lastSeenAt)).length} active · {users.length} total
           </div>
-        </div>
-        <div className="flex-1 overflow-y-auto py-2 px-2 space-y-1">
-          {users.length === 0 && (
-            <div className="text-center py-8 text-[10px]" style={{ ...mono, color: "rgba(201,162,39,0.2)" }}>No operators</div>
-          )}
-          {users.map(u => (
-            <button key={u.id}
-              onClick={() => { setActiveUser(u); setNav("chat") }}
-              className="w-full flex items-center gap-2 px-2 py-2 rounded-xl transition-all hover:scale-[1.01] text-left"
-              style={{ background: "rgba(201,162,39,0.03)", border: "1px solid transparent" }}
-              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.borderColor = borderGold)}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.borderColor = "transparent")}>
-              <div className="relative flex-shrink-0">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-[9px] font-bold"
-                  style={{ background: avatarColor(u.username), color: "#000", ...orb }}>{initials(u.username)}</div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border" style={{ borderColor: "#08080C", background: isOnline(u.lastSeenAt) ? "#10B981" : "#374151", boxShadow: isOnline(u.lastSeenAt) ? "0 0 4px #10b981" : "none" }} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-[10px] font-bold truncate" style={{ ...mono, color: isOnline(u.lastSeenAt) ? "#E8D5A0" : "rgba(201,162,39,0.4)" }}>
-                  @{u.username}
+
+          {/* ── DROPDOWN MENU ── */}
+          <AnimatePresence>
+            {showMenu && (
+              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+                className="absolute top-[84px] right-3 z-30 rounded-xl overflow-hidden min-w-[160px]"
+                style={{ background: "rgba(14,8,34,0.98)", border: "1px solid rgba(120,50,255,0.4)", boxShadow: "0 8px 32px rgba(100,30,220,0.3)" }}>
+                {[
+                  { icon: Users, label: "Operators", action: () => { setView("users"); setShowMenu(false) } },
+                  { icon: Settings, label: "Settings", action: () => { setView("settings"); setShowMenu(false) } },
+                  { icon: Trash2, label: "SOS Destroy", action: () => { setSosOpen(true); setShowMenu(false) }, danger: true },
+                  { icon: LogOut, label: "Sign Out", action: () => { onLogout(); setShowMenu(false) } },
+                ].map(({ icon: Icon, label, action, danger }) => (
+                  <button key={label} onClick={action}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-xs transition-all hover:opacity-80 text-left"
+                    style={{ ...mono, color: danger ? "#FF4477" : "rgba(180,140,255,0.8)", borderBottom: "1px solid rgba(120,50,255,0.1)" }}>
+                    <Icon className="w-3.5 h-3.5" />
+                    {label}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* ── BODY (flex row: main content + right status strip) ── */}
+          <div className="flex-1 flex min-h-0 relative">
+
+            {/* ── MAIN CONTENT AREA ── */}
+            <div className="flex-1 flex flex-col min-w-0">
+
+              {/* USERS VIEW */}
+              {view === "users" && (
+                <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1.5">
+                  <div className="text-[9px] tracking-widest uppercase mb-3" style={{ ...mono, color: "rgba(120,80,255,0.5)" }}>
+                    // SELECT OPERATOR TO TRANSMIT
+                  </div>
+                  {users.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-16 gap-3">
+                      <Users className="w-8 h-8" style={{ color: "rgba(120,80,255,0.25)" }} />
+                      <span className="text-xs text-center" style={{ ...mono, color: "rgba(120,80,255,0.35)" }}>No operators on the mesh</span>
+                    </div>
+                  )}
+                  {users.map(u => (
+                    <motion.button key={u.id} whileHover={{ x: 3 }}
+                      onClick={() => openChat(u)}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all"
+                      style={{ background: "rgba(80,40,180,0.08)", border: "1px solid rgba(120,80,255,0.15)" }}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.borderColor = "rgba(120,80,255,0.4)")}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.borderColor = "rgba(120,80,255,0.15)")}>
+                      {/* Avatar */}
+                      <div className="relative flex-shrink-0">
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold"
+                          style={{ background: "rgba(80,40,180,0.4)", border: "1px solid rgba(120,80,255,0.4)", color: "#D0C0FF", ...orb }}>
+                          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+                        </div>
+                        <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2" style={{ borderColor: "#06040E", background: isOnline(u.lastSeenAt) ? "#0FF" : "#4B5563", boxShadow: isOnline(u.lastSeenAt) ? "0 0 6px #0FF" : "none" }} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-bold" style={{ ...mono, color: "#D0C0FF" }}>@{u.username}</div>
+                        {u.lastMessage && (
+                          <div className="text-[10px] truncate mt-0.5" style={{ ...mono, color: "rgba(120,80,255,0.5)" }}>
+                            {u.lastMessage.content}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-shrink-0 text-[9px]" style={{ ...mono, color: isOnline(u.lastSeenAt) ? "rgba(0,255,220,0.7)" : "rgba(120,80,255,0.3)" }}>
+                        {isOnline(u.lastSeenAt) ? "ONLINE" : u.lastSeenAt ? timeAgo(u.lastSeenAt) : "—"}
+                      </div>
+                    </motion.button>
+                  ))}
                 </div>
-                <div className="text-[8px]" style={{ ...mono, color: isOnline(u.lastSeenAt) ? "rgba(16,185,129,0.6)" : "rgba(201,162,39,0.25)" }}>
-                  {isOnline(u.lastSeenAt) ? "online" : u.lastSeenAt ? timeAgo(u.lastSeenAt) : "—"}
+              )}
+
+              {/* SETTINGS VIEW */}
+              {view === "settings" && (
+                <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                  <button onClick={() => setView(activeUser ? "chat" : "users")} className="flex items-center gap-2 text-[10px] mb-2"
+                    style={{ ...mono, color: "rgba(120,80,255,0.5)" }}>
+                    <ArrowLeft className="w-3 h-3" /> Back
+                  </button>
+                  <div className="text-[9px] tracking-widest uppercase mb-3" style={{ ...mono, color: "rgba(120,80,255,0.5)" }}>// SYSTEM SETTINGS</div>
+                  <div className="p-4 rounded-xl space-y-2" style={{ background: "rgba(80,40,180,0.06)", border: "1px solid rgba(120,80,255,0.15)" }}>
+                    <div className="text-[9px] font-bold mb-3 tracking-widest" style={{ ...mono, color: "rgba(0,255,220,0.6)" }}>OPERATOR IDENTITY</div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full flex items-center justify-center"
+                        style={{ background: "rgba(80,40,180,0.4)", border: "1px solid rgba(120,80,255,0.5)", color: "#D0C0FF", ...orb, fontSize: 14, fontWeight: 900 }}>
+                        {initials(user.username)}
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold" style={{ ...mono, color: "#D0C0FF" }}>@{user.username}</div>
+                        <div className="text-[9px]" style={{ ...mono, color: "rgba(120,80,255,0.4)" }}>Mesh Operator</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl space-y-2" style={{ background: "rgba(80,40,180,0.06)", border: "1px solid rgba(120,80,255,0.15)" }}>
+                    <div className="text-[9px] font-bold mb-2 tracking-widest" style={{ ...mono, color: "rgba(0,255,220,0.6)" }}>SECURITY LAYER</div>
+                    {[["Protocol", "AES-256 E2E"], ["Zero-Knowledge", "ACTIVE"], ["Session", "24h TOKEN"], ["Trace", "NONE"]].map(([k, v]) => (
+                      <div key={k} className="flex justify-between text-[10px] py-1.5" style={{ borderBottom: "1px solid rgba(120,80,255,0.1)" }}>
+                        <span style={{ ...mono, color: "rgba(120,80,255,0.45)" }}>{k}</span>
+                        <span style={{ ...mono, color: "rgba(0,255,220,0.7)" }}>{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => setSosOpen(true)}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs font-bold tracking-wider uppercase"
+                    style={{ background: "rgba(200,20,50,0.1)", border: "1px solid rgba(200,20,50,0.3)", color: "#FF4466", ...mono }}>
+                    <Trash2 className="w-4 h-4" /> SOS DEEP FREEZE
+                  </button>
+                </div>
+              )}
+
+              {/* CHAT VIEW */}
+              {view === "chat" && (
+                <>
+                  {/* Back to users */}
+                  <div className="px-4 py-2 flex-shrink-0" style={{ borderBottom: "1px solid rgba(120,80,255,0.15)" }}>
+                    <button onClick={() => { setView("users"); setActiveUser(null) }}
+                      className="flex items-center gap-2 text-[10px] transition-opacity hover:opacity-70"
+                      style={{ ...mono, color: "rgba(0,255,220,0.55)" }}>
+                      <ArrowLeft className="w-3 h-3" />
+                      {activeUser && `@${activeUser.username}`}
+                    </button>
+                  </div>
+
+                  {/* Messages */}
+                  <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
+                    {loadingMsgs && <div className="flex justify-center py-8"><Loader className="w-5 h-5 animate-spin" style={{ color: "rgba(120,80,255,0.5)" }} /></div>}
+                    {!loadingMsgs && messages.length === 0 && (
+                      <div className="flex flex-col items-center justify-center py-12 gap-2">
+                        <div className="text-xs" style={{ ...mono, color: "rgba(120,80,255,0.3)" }}>// CHANNEL OPEN — AWAITING TRANSMISSION</div>
+                      </div>
+                    )}
+                    <AnimatePresence initial={false}>
+                      {messages.map(msg => {
+                        const mine = msg.senderId === user.id
+                        return (
+                          <motion.div key={msg.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className={`flex ${mine ? "justify-end" : "justify-start"} items-end gap-2`}>
+                            {!mine && (
+                              <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center mb-1"
+                                style={{ background: "rgba(60,30,140,0.6)", border: "1px solid rgba(120,80,255,0.4)", color: "#B0A0FF" }}>
+                                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+                              </div>
+                            )}
+                            <div className="max-w-[72%]">
+                              {!mine && (
+                                <div className="text-[8px] mb-1 px-1 tracking-widest uppercase" style={{ ...mono, color: "rgba(120,80,255,0.5)" }}>
+                                  NEXUS
+                                </div>
+                              )}
+                              <div className="px-4 py-2.5 text-sm leading-relaxed break-words"
+                                style={mine ? {
+                                  background: "rgba(220,215,255,0.08)",
+                                  border: "1px solid rgba(200,190,255,0.25)",
+                                  borderRadius: "16px 16px 4px 16px",
+                                  color: "#E8E0FF",
+                                  backdropFilter: "blur(8px)",
+                                  fontFamily: "Share Tech Mono, monospace",
+                                  boxShadow: "0 0 20px rgba(140,100,255,0.1)",
+                                } : {
+                                  background: "rgba(40,20,100,0.55)",
+                                  border: "1px solid rgba(120,80,255,0.35)",
+                                  borderRadius: "16px 16px 16px 4px",
+                                  color: "#C8B8FF",
+                                  fontFamily: "Share Tech Mono, monospace",
+                                  boxShadow: "0 0 16px rgba(100,50,220,0.15)",
+                                }}>
+                                {msg.content}
+                              </div>
+                              <div className={`flex items-center gap-1 mt-1 px-1 ${mine ? "justify-end" : "justify-start"}`}>
+                                <span className="text-[8px]" style={{ ...mono, color: "rgba(120,80,255,0.35)" }}>
+                                  {new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                </span>
+                                {mine && (msg.readAt
+                                  ? <CheckCheck className="w-3 h-3" style={{ color: "rgba(0,255,220,0.6)" }} />
+                                  : <Check className="w-3 h-3" style={{ color: "rgba(120,80,255,0.4)" }} />)}
+                              </div>
+                            </div>
+                          </motion.div>
+                        )
+                      })}
+                    </AnimatePresence>
+                    <div ref={bottomRef} />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* ── RIGHT STATUS STRIP ── */}
+            <div className="flex-shrink-0 flex flex-col items-center justify-between py-4 px-2"
+              style={{ width: 28, borderLeft: "1px solid rgba(120,80,255,0.2)", background: "rgba(40,20,100,0.2)" }}>
+              {/* Vertical username */}
+              <div className="flex-1 flex items-center justify-center">
+                <div className="text-[7px] tracking-[0.25em] uppercase writing-vertical select-none"
+                  style={{ ...mono, color: "rgba(120,80,255,0.4)", writingMode: "vertical-rl", textOrientation: "mixed", transform: "rotate(180deg)" }}>
+                  {activeUser ? activeUser.username : user.username}
                 </div>
               </div>
-            </button>
-          ))}
+              {/* Status dot + ESTABLISHED */}
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full pulse-dot" style={{ background: connected ? "#0FF" : "#FF5050" }} />
+                <div className="text-[6px] tracking-[0.2em] uppercase"
+                  style={{ ...mono, color: connected ? "rgba(0,255,220,0.5)" : "rgba(255,80,80,0.4)", writingMode: "vertical-rl", textOrientation: "mixed", transform: "rotate(180deg)" }}>
+                  {connected ? "ESTABLISHED" : "OFFLINE"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── INPUT BAR ── */}
+          <div className="flex-shrink-0 px-4 py-3" style={{ borderTop: "1px solid rgba(120,80,255,0.25)" }}>
+            {view === "chat" && activeUser ? (
+              <div className="flex items-end gap-2">
+                <div className="flex-1 relative">
+                  <textarea
+                    ref={inputRef}
+                    value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey}
+                    placeholder="Type your message..."
+                    rows={1}
+                    className="w-full px-3 py-2.5 rounded-xl text-sm outline-none resize-none"
+                    style={{
+                      ...mono, background: "rgba(40,20,100,0.3)", border: "1px solid rgba(120,80,255,0.25)",
+                      color: "#D0C0FF", caretColor: "#A080FF", maxHeight: 100, fontSize: 12,
+                    }}
+                    onFocus={e => (e.target.style.borderColor = "rgba(120,80,255,0.7)")}
+                    onBlur={e => (e.target.style.borderColor = "rgba(120,80,255,0.25)")}
+                    onInput={e => { const t = e.target as HTMLTextAreaElement; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 100) + "px" }}
+                  />
+                </div>
+                {/* Lock icon button */}
+                <button className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{ background: "rgba(40,20,100,0.4)", border: "1px solid rgba(120,80,255,0.3)", color: "rgba(120,80,255,0.6)" }}
+                  title="Encrypted">
+                  <Lock className="w-4 h-4" />
+                </button>
+                {/* Send button */}
+                <button onClick={sendMessage} disabled={!input.trim() || sending}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-all hover:scale-105 active:scale-95 disabled:opacity-30"
+                  style={{ background: sending ? "rgba(40,20,100,0.4)" : "linear-gradient(135deg, #7B3FBE, #4A1F9E)", border: "1px solid rgba(120,80,255,0.5)", boxShadow: input.trim() ? "0 0 20px rgba(120,80,255,0.4)" : "none" }}>
+                  {sending ? <Loader className="w-4 h-4 animate-spin" style={{ color: "#C0B0FF" }} /> : <Send className="w-4 h-4" style={{ color: "#E0D8FF" }} />}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 opacity-40 pointer-events-none">
+                <div className="flex-1 px-3 py-2.5 rounded-xl text-xs"
+                  style={{ ...mono, background: "rgba(40,20,100,0.2)", border: "1px solid rgba(120,80,255,0.15)", color: "rgba(120,80,255,0.4)" }}>
+                  Select an operator to transmit...
+                </div>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "rgba(40,20,100,0.2)", border: "1px solid rgba(120,80,255,0.15)" }}>
+                  <Lock className="w-4 h-4" style={{ color: "rgba(120,80,255,0.3)" }} />
+                </div>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "rgba(40,20,100,0.2)", border: "1px solid rgba(120,80,255,0.15)" }}>
+                  <Paperclip className="w-4 h-4" style={{ color: "rgba(120,80,255,0.3)" }} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom security note */}
+          <div className="text-center pb-2 text-[8px]" style={{ ...mono, color: "rgba(120,80,255,0.2)" }}>
+            <Shield className="w-2.5 h-2.5 inline-block mr-1" style={{ color: "rgba(0,255,220,0.25)" }} />
+            NEXUS OBSCURA · ZERO-KNOWLEDGE MESH · AES-256
+          </div>
         </div>
       </div>
 
@@ -560,27 +567,26 @@ export default function Chat({ user, token, onLogout, onDeepFreeze }: ChatProps)
         {sosOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 flex items-center justify-center z-50 p-4"
-            style={{ background: "rgba(8,8,12,0.92)", backdropFilter: "blur(16px)" }}>
-            <motion.div initial={{ scale: 0.85, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-sm rounded-2xl p-7 text-center"
-              style={{ background: "rgba(220,30,50,0.06)", border: "2px solid rgba(220,30,50,0.35)", boxShadow: "0 0 60px rgba(220,30,50,0.18)" }}>
+            style={{ background: "rgba(6,4,14,0.9)", backdropFilter: "blur(16px)" }}>
+            <motion.div initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              className="w-full max-w-xs rounded-2xl p-7 text-center"
+              style={{ background: "rgba(20,5,30,0.98)", border: "2px solid rgba(220,30,60,0.4)", boxShadow: "0 0 60px rgba(220,30,60,0.2)" }}>
               <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4"
-                style={{ background: "rgba(220,30,50,0.12)", border: "2px solid rgba(220,30,50,0.4)" }}>
+                style={{ background: "rgba(220,30,60,0.1)", border: "2px solid rgba(220,30,60,0.4)" }}>
                 <Trash2 className="w-6 h-6 text-red-400" />
               </div>
-              <h2 className="text-lg font-black tracking-widest mb-2" style={{ ...orb, color: "#FF3355" }}>SOS DEEP FREEZE</h2>
-              <p className="text-xs mb-1" style={{ ...mono, color: "rgba(255,100,130,0.8)" }}>
-                ALL messages will be permanently destroyed and your session terminated.
+              <h2 className="text-base font-black tracking-widest mb-2" style={{ ...orb, color: "#FF3366" }}>SOS DEEP FREEZE</h2>
+              <p className="text-xs mb-5" style={{ ...mono, color: "rgba(255,100,130,0.7)", lineHeight: 1.6 }}>
+                ALL transmissions will be permanently destroyed and your session terminated. No evidence will remain.
               </p>
-              <p className="text-[10px] mb-5" style={{ ...mono, color: "rgba(220,30,50,0.45)" }}>No evidence will remain on the network.</p>
-              <div className="text-5xl font-black mb-4" style={{ ...orb, color: "#FF3355", textShadow: "0 0 30px rgba(220,30,50,0.6)" }}>{sosCountdown}</div>
-              <div className="w-full h-1.5 rounded-full overflow-hidden mb-5" style={{ background: "rgba(220,30,50,0.12)" }}>
-                <motion.div className="h-full rounded-full" style={{ background: "#FF3355" }}
+              <div className="text-5xl font-black mb-4" style={{ ...orb, color: "#FF3366", textShadow: "0 0 30px rgba(220,30,60,0.6)" }}>{sosCountdown}</div>
+              <div className="w-full h-1 rounded-full overflow-hidden mb-5" style={{ background: "rgba(220,30,60,0.12)" }}>
+                <motion.div className="h-full rounded-full" style={{ background: "#FF3366" }}
                   animate={{ width: `${((5 - sosCountdown) / 5) * 100}%` }} transition={{ duration: 1, ease: "linear" }} />
               </div>
               <button onClick={() => setSosOpen(false)}
                 className="w-full py-3 rounded-xl text-xs font-black tracking-widest uppercase"
-                style={{ ...orb, background: "rgba(201,162,39,0.12)", border: `1px solid rgba(201,162,39,0.25)`, color: gold }}>
+                style={{ ...orb, background: "rgba(80,40,180,0.15)", border: "1px solid rgba(120,80,255,0.3)", color: "rgba(180,140,255,0.8)", fontSize: 11 }}>
                 ABORT SEQUENCE
               </button>
             </motion.div>
